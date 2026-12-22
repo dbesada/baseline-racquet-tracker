@@ -34,6 +34,7 @@ test("a store that stops answering is reported once, after a day, for every part
   assert.deepEqual(warnedChecks(states), [[10, "ATR Sports"]]);
   const [warning] = newStoreWarnings(states[10]);
   assert.deepEqual({ parts: warning.parts, count: warning.count, usual: warning.usual, lastGoodAt: warning.lastGoodAt }, { parts: ["racquets", "strings"], count: 0, usual: 260, lastGoodAt: states[1].checkedAt });
+  assert.equal(warning.error, "HTTP 404", "the store is not named twice");
   assert.deepEqual(quietStores(states[29]).map((row) => row.store), ["ATR Sports"]);
   assert.deepEqual(quietStores(states[30]), []);
 });

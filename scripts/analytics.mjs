@@ -7,6 +7,9 @@
 export const retentionDays = 90;
 const dayMs = 24 * 60 * 60 * 1000;
 const maxDetailsPerDay = 40;
+// Racquet page views before this day were nearly all crawlers (955 of 999), so
+// the report starts here. The older counts expire after 90 days.
+export const racquetPagesSince = "2026-12-23";
 
 // Accepted events and the detail each may carry.
 const detailRules = {
@@ -118,6 +121,7 @@ export function summarizeAnalytics(analytics, { clicks = [], dashboard = {}, day
     const bucket = analytics.days?.[key];
     for (const [section, count] of Object.entries(bucket?.details ?? {})) add(sections, section, count);
     for (const [event, counts] of Object.entries(bucket?.breakdown ?? {})) {
+      if (event === "racquet_page" && key < racquetPagesSince) continue;
       breakdown[event] ??= {};
       for (const [detail, count] of Object.entries(counts)) add(breakdown[event], detail, count);
     }

@@ -72,6 +72,14 @@ test("the report adds up visits, buy clicks by section and top racquets, and com
   assert.equal(reportDays("365"), 30);
 });
 
+test("racquet page views from before crawlers were left out are not reported", () => {
+  const analytics = emptyAnalytics();
+  recordEvent(analytics, "racquet_page", "blade-v9", day("2026-12-21"));
+  recordEvent(analytics, "racquet_page", "ezone-98", day("2026-12-23"));
+  const report = summarizeAnalytics(analytics, { days: 7, now: day("2026-12-24") });
+  assert.deepEqual(report.beginner.racquetPages.map((row) => [row.modelKey, row.count]), [["ezone-98", 1]]);
+});
+
 test("clicks note the kind of listing and the racquet model", () => {
   const state = {
     offers: { a: { id: "a", modelKey: "blade-v9", store: "ATR" }, b: { id: "b", modelKey: "other-sale", store: "Tads" } },

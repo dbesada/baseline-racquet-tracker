@@ -173,7 +173,8 @@ test("the relay serves /go/ itself and robots.txt keeps crawlers out of it", asy
 });
 
 test("crawlers and the admin site still redirect but are not counted as clicks", async () => {
-  for (const agent of ["Googlebot/2.1", "facebookexternalhit/1.1", "curl/8.4", "python-requests/2.31", "HeadlessChrome/120", "", undefined]) assert.equal(looksAutomated(agent), true, String(agent));
+  for (const agent of ["Googlebot/2.1", "facebookexternalhit/1.1", "curl/8.4", "python-requests/2.31", "HeadlessChrome/120", "node", "undici", "Go-http-client/2.0", "okhttp/4.12.0", "Java/17.0.2", "Ruby", "Scrapy/2.11.2 (+https://scrapy.org)", "", undefined]) assert.equal(looksAutomated(agent), true, String(agent));
+  assert.equal(looksAutomated("Mozilla/5.0 (Linux; Android 13; CUBOT NOTE 50) AppleWebKit/537.36 Chrome/159.0.0.0 Mobile Safari/537.36"), false);
   assert.equal(looksAutomated("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1"), false);
   const { call, clicks } = await setup({ countClick: (req) => req.headers["x-test-visitor"] === "yes" });
   assert.equal((await call(goPath("used:ebay:v1|123|0"))).status, 302);
