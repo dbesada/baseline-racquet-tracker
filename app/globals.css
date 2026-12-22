@@ -1194,9 +1194,7 @@ footer > span { text-align: right; letter-spacing: .12em; }
   .special-market-summary, .string-market-summary, .accessory-market-summary { display: none; }
   .special-market-grid { grid-template-columns: 1fr; }
   .special-market-card { min-height: 240px; }
-  .string-controls { padding: 13px; }
-  .string-controls label:first-of-type, .string-controls label:last-of-type { grid-column: 1 / -1; }
-  .string-controls select { padding: 0 8px; font-size: 16px !important; }
+  .string-controls { grid-template-columns: 1fr; padding: 13px; }
   .special-controls { grid-template-columns: 1fr; padding: 13px; }
   .special-controls .catalogue-control-copy { display: flex; justify-content: space-between; align-items: baseline; }
   .special-controls select { min-height: 43px; font-size: .82rem; }
@@ -1205,9 +1203,9 @@ footer > span { text-align: right; letter-spacing: .12em; }
   .string-grid { grid-template-columns: 1fr; }
   .string-card-identity { min-height: 100px; }
   .accessory-controls { grid-template-columns: 1fr; padding: 13px; }
-  /* Shoes and balls have short values: two to a row, with Sort (and the ball package) on a full row. */
+  /* Shoes and balls: the first two filters have short values and share a row; the rest take a full row each. */
   .shoe-market .accessory-controls, .ball-market .accessory-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .shoe-market .accessory-controls label:last-of-type, .ball-market .accessory-controls label:nth-last-of-type(-n+2) { grid-column: 1 / -1; }
+  .shoe-market .accessory-controls label:nth-of-type(n+3), .ball-market .accessory-controls label:nth-of-type(n+3) { grid-column: 1 / -1; }
   .shoe-market .accessory-controls select, .ball-market .accessory-controls select { padding: 0 8px; font-size: 16px !important; }
   .accessory-controls .catalogue-control-copy { display: flex; justify-content: space-between; align-items: baseline; }
   .accessory-controls select, .accessory-controls input { min-height: 43px; font-size: .74rem; }
@@ -1269,6 +1267,10 @@ footer > span { text-align: right; letter-spacing: .12em; }
   .mobile-dock button { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 3px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: .59rem; font-weight: 800; cursor: pointer; }
   .mobile-dock button span { color: var(--forest); font-size: 1rem; line-height: 1; }
   .mobile-dock button:disabled { opacity: .4; cursor: default; }
+}
+/* Narrow phones: half a row leaves too little room for the longer filter values. */
+@media (max-width: 374px) {
+  .catalogue-controls, .shoe-market .accessory-controls, .ball-market .accessory-controls { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {
