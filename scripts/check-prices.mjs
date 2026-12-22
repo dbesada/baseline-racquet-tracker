@@ -3,6 +3,7 @@ import { classify, classifyPageText, classifyUsed, hasOlderModelCode, isAccessor
 import { gripSizesIn, pricesByGrip } from "../app/lib/grip-size.js";
 import { defaultTargets, modelNames } from "../app/lib/racquet-catalogue.js";
 import { listingPhoto, pickRetailerPhotos } from "../app/lib/retailer-photos.js";
+import { updateStoreWatch } from "./store-watch.mjs";
 
 const nativeFetch = globalThis.fetch.bind(globalThis);
 const transientHttpStatuses = new Set([408, 425, 429, 500, 502, 503, 504]);
@@ -2059,6 +2060,7 @@ const sourceHealth = {
   staleOffers: allCurrentOffers.filter((offer) => offer.sourceState === "stale").length,
   averageDurationMs: Math.round(configuredSourceResults.reduce((total, result) => total + (result.durationMs ?? 0), 0) / Math.max(configuredSourceResults.filter((result) => Number.isFinite(result.durationMs)).length, 1)),
 };
+const storeWatch = updateStoreWatch(previous.storeWatch, { checkedAt, retailerResults, stringSourceResults, accessorySourceResults, ballSourceResults, shoeSourceResults, usedSourceResults });
 
 await mkdir(new URL("../.data/", import.meta.url), { recursive: true });
 await writeFile(statePath, JSON.stringify({
@@ -2088,6 +2090,7 @@ await writeFile(statePath, JSON.stringify({
   manufacturerSpecCheckedAt,
   manufacturerSpecResults,
   sourceHealth,
+  storeWatch,
 }, null, 2));
 
 console.log(JSON.stringify({

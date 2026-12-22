@@ -1,4 +1,4 @@
-import type { AnalyticsSummary, AnalyticsTotals, RetailerWeekRow, RetailerWeeks } from "./baseline-types";
+import type { AnalyticsSummary, AnalyticsTotals, QuietStore, RetailerWeekRow, RetailerWeeks } from "./baseline-types";
 import { glossary } from "./glossary";
 
 export const analyticsRanges = [7, 30, 90] as const;
@@ -82,6 +82,17 @@ function RetailerWeeksTable({ report }: { report: RetailerWeeks }) {
   );
 }
 
+// Stores that stopped giving listings, or never did (scripts/store-watch.mjs).
+function QuietStores({ stores }: { stores: QuietStore[] }) {
+  return <section className="analytics-section analytics-quiet">
+    <div><span className="settings-label">STORES WITHOUT LISTINGS NOW</span></div>
+    {stores.length ? <ol>{stores.map((row) => <li key={`${row.store}-${row.lastGoodAt}`}>
+      <span>{row.store} ({row.parts.join(", ")}): {row.lastGoodAt ? `last normal ${new Date(row.lastGoodAt).toLocaleDateString("en-CA", { month: "short", day: "numeric" })}, usually ${row.usual}` : "no listings yet"}{row.error ? ` · ${row.error}` : ""}</span><b>{row.count}</b>
+    </li>)}</ol> : <p>Every store is giving listings.</p>}
+    <p className="analytics-table-note">You get one email from GitHub when a store that had at least a few listings has given none, or almost none, for a day.</p>
+  </section>;
+}
+
 export function AnalyticsPanel({ analytics, loading, days, onDaysChange, onClose }: {
   analytics: AnalyticsSummary | null;
   loading: boolean;
@@ -145,6 +156,7 @@ export function AnalyticsPanel({ analytics, loading, days, onDaysChange, onClose
             <div><span className="settings-label">TRACKER HEALTH</span><ol><li><span>Fresh listings</span><b>{analytics.operations.freshOffers}</b></li><li><span>Retailer sources live</span><b>{analytics.operations.liveSources}/{analytics.operations.totalSources}</b></li><li><span>Price drops, 24h</span><b>{analytics.operations.dropsLast24Hours}</b></li></ol></div>
           </section>
 
+          {analytics.operations.quietStores && <QuietStores stores={analytics.operations.quietStores} />}
           {analytics.retailerWeeks && <RetailerWeeksTable report={analytics.retailerWeeks} />}
           <p className="analytics-note">Analytics began {new Date(analytics.startedAt).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" })}. A visit is one browser tab session; counts are totals, not unique people. Buy clicks come from the /go/ click log, so they include every buy button on the site; from Oct 13, 2026 they count public visitors only (not the admin site or crawlers).</p>
         </> : <p className="analytics-loading">No analytics snapshot is available yet.</p>}
