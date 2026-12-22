@@ -1307,8 +1307,11 @@ footer > span { text-align: right; letter-spacing: .12em; }
 @media (max-width: 374px) {
   .catalogue-controls, .string-controls, .shoe-market .accessory-controls, .ball-market .accessory-controls { grid-template-columns: 1fr; }
 }
-/* Below 390px the wider grip menu would crowd the BASELINE name. */
+/* Below 390px the top bar is tightened so the BASELINE name keeps clear of the grip menu. */
 @media (max-width: 389px) {
+  .topbar { padding-right: 12px; padding-left: 12px; }
+  .brand { gap: 6px; letter-spacing: .05em; }
+  .top-actions { gap: 4px; }
   .top-grip-select select { width: 142px; }
 }
 

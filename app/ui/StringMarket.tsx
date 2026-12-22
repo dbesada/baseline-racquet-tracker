@@ -63,8 +63,9 @@ export function useStringMarket(stringOffers: StringOffer[] | undefined) {
     && (brandFilter === "all" || group.brand === brandFilter)
     && (gaugeFilter === "all" || group.gauges.includes(gaugeFilter))
     && (formatFilter === "all" || group.format === formatFilter)
-    // A card covers several gauges, colours and stores: every listing's own title is searched too.
-    && matchesNameSearch(search, group.brand, group.title, group.type, group.format, ...group.gauges.filter((gauge) => gauge !== "Not listed"), ...group.offers.map((offer) => offer.title))), sort, stringTypeOrder),
+    // A card covers several gauges, colours and stores: every listing's own title is searched too,
+    // and each gauge as people type it ("17", "17g", "17 gauge").
+    && matchesNameSearch(search, group.brand, group.title, group.type, group.format, ...group.gauges.filter((gauge) => gauge !== "Not listed").map((gauge) => `${gauge} ${gauge}g gauge`), ...group.offers.map((offer) => offer.title))), sort, stringTypeOrder),
   [allGroups, brandFilter, formatFilter, gaugeFilter, search, sort, typeFilter]);
   const visibleGroups = typeFilter === "all"
     ? stringTypeOrder.flatMap((type) => filteredGroups.filter((group) => group.type === type).slice(0, visibleCount))

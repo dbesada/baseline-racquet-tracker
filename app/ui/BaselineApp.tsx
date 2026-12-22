@@ -306,19 +306,6 @@ export function BaselineApp() {
     return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); window.removeEventListener("scroll", update); };
   }, []);
 
-  // Each racquet has a shareable link (#racquet-<model key>) that opens its
-  // specs. The address follows the open pop-up so it can be copied or shared.
-  const modelNames = data?.modelNames;
-  useEffect(() => {
-    const openFromLink = () => {
-      const modelKey = racquetKeyFromHash(window.location.hash);
-      if (modelKey && modelNames?.[modelKey]) { setRacquetTab("specs"); setRacquetAlertOpen(false); setRetailerModelKey(modelKey); }
-    };
-    openFromLink();
-    window.addEventListener("hashchange", openFromLink);
-    return () => window.removeEventListener("hashchange", openFromLink);
-  }, [modelNames]);
-
   // Opening a racquet from the page adds one step to the browser's history, so
   // Back (or the phone's back swipe) closes the pop-up instead of leaving Baseline.
   // Closing with the X only clears the address: the step stays and the next racquet
@@ -341,6 +328,21 @@ export function BaselineApp() {
     linkedRacquet.current = retailerModelKey;
   }, [retailerModelKey]);
 
+  // Each racquet has a shareable link (#racquet-<model key>) that opens its
+  // specs. The address follows the open pop-up so it can be copied or shared.
+  const modelNames = data?.modelNames;
+  useEffect(() => {
+    const openFromLink = () => {
+      const modelKey = racquetKeyFromHash(window.location.hash);
+      // Already open: fresh prices arriving must not switch its tab back to Specs.
+      if (modelKey && modelKey === linkedRacquet.current) return;
+      if (modelKey && modelNames?.[modelKey]) { setRacquetTab("specs"); setRacquetAlertOpen(false); setRetailerModelKey(modelKey); }
+    };
+    openFromLink();
+    window.addEventListener("hashchange", openFromLink);
+    return () => window.removeEventListener("hashchange", openFromLink);
+  }, [modelNames]);
+
   const knownModels = useRef(modelNames);
   useEffect(() => { knownModels.current = modelNames; }, [modelNames]);
   useEffect(() => {
@@ -350,6 +352,9 @@ export function BaselineApp() {
       // Forward onto a racquet's step: the hashchange listener above opens it.
       const modelKey = racquetKeyFromHash(window.location.hash);
       if (modelKey && knownModels.current?.[modelKey]) return;
+      // A racquet the page cannot open from its address alone (a special edition with no
+      // catalogue entry): clear the address, so it never names a racquet that is not shown.
+      if (modelKey && pageOnScreen) window.history.replaceState(window.history.state, "", pageOnScreen);
       // Back from an open racquet: the address no longer names one, so close it.
       if (!linkedRacquet.current) return;
       setImagePreviewKey(null);
@@ -648,6 +653,14 @@ export function BaselineApp() {
     if (view) setActiveBrand(view);
     window.requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" }));
   };
+  // The page's own "#top" style links scroll without adding a step to the browser's
+  // history, so Back never has to pass through steps that change nothing on screen.
+  const scrollToAnchor = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    const target = document.getElementById(event.currentTarget.hash.slice(1));
+    if (!target) return;
+    event.preventDefault();
+    target.scrollIntoView({ behavior: "smooth" });
+  };
   const hideStartHere = () => {
     setShowStartHere(false);
     try { localStorage.setItem(startHereKey, "hidden"); } catch { /* hiding for this visit is enough */ }
@@ -670,7 +683,7 @@ export function BaselineApp() {
   return (
     <main>
       <header className="topbar">
-        <a className="brand" href={activeMarket === "retail" ? "#top" : "#used-top"} aria-label="Baseline home">
+        <a className="brand" href={activeMarket === "retail" ? "#top" : "#used-top"} onClick={scrollToAnchor} aria-label="Baseline home">
           <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
           BASELINE
         </a>
@@ -695,7 +708,7 @@ export function BaselineApp() {
               <span aria-hidden="true">{notifications ? "●" : "○"}</span>
               {notifications ? "Alerts on" : "Turn on alerts"}
             </button>
-          ) : <a className="alert-toggle buyer-link" href="#buyer-checklist">Buyer checklist</a>}
+          ) : <a className="alert-toggle buyer-link" href="#buyer-checklist" onClick={scrollToAnchor}>Buyer checklist</a>}
         </div>
       </header>
 
@@ -866,7 +879,7 @@ export function BaselineApp() {
       />
 
       <footer>
-        <a className="brand footer-brand" href={activeMarket === "retail" ? "#top" : "#used-top"}><span className="brand-mark"><i /><i /><i /></span> BASELINE</a>
+        <a className="brand footer-brand" href={activeMarket === "retail" ? "#top" : "#used-top"} onClick={scrollToAnchor}><span className="brand-mark"><i /><i /><i /></span> BASELINE</a>
         <p>{activeMarket === "retail" ? "Prices can change between checks. Shipping and tax are confirmed at the retailer." : "Used listings can change quickly. Inspect the frame and use buyer-protected payment."}{affiliateLinksOn && <> <a className="footer-disclosure" href={affiliateDisclosurePath}>Affiliate disclosure</a></>}</p>
         <span><a className="footer-disclosure" href="/tennis-racquets/">All racquets</a> · CAD · CANADA</span>
       </footer>

@@ -36,7 +36,11 @@ test("the page opens a racquet from its link, keeps the address in step, and off
   // Back closes a racquet opened from the page: the page adds one marked history step for it.
   assert.match(app, /if \(window\.location\.hash\) window\.history\.replaceState\(window\.history\.state, "", page\);\s*window\.history\.pushState\(\{ \[racquetStepMark\]: true \}, "", racquetHash\(retailerModelKey\)\);/, "an address such as #top is dropped first, or Back would scroll there");
   assert.doesNotMatch(app, /history\.back\(\)/, "the page never goes back by itself: with the framework that would reload it");
-  assert.match(app, /if \(modelKey && knownModels\.current\?\.\[modelKey\]\) return;\s*(?:\/\/[^\n]*\s*)?if \(!linkedRacquet\.current\) return;\s*setImagePreviewKey\(null\);\s*setRetailerModelKey\(null\);/, "Back onto anything but a known racquet closes the pop-up");
+  assert.match(app, /if \(modelKey && knownModels\.current\?\.\[modelKey\]\) return;[\s\S]{0,330}if \(modelKey && pageOnScreen\) window\.history\.replaceState\(window\.history\.state, "", pageOnScreen\);[\s\S]{0,120}if \(!linkedRacquet\.current\) return;\s*setImagePreviewKey\(null\);\s*setRetailerModelKey\(null\);/, "Back onto anything but a known racquet closes the pop-up, and the address never names a racquet that is not shown");
+  assert.match(app, /if \(modelKey && modelKey === linkedRacquet\.current\) return;/, "a racquet that is already open is left as it is");
+  // The page's own #top links scroll without adding history steps.
+  assert.equal((app.match(/onClick=\{scrollToAnchor\}/g) ?? []).length, 3);
+  assert.match(app, /event\.preventDefault\(\);\s*target\.scrollIntoView\(\{ behavior: "smooth" \}\);/);
   assert.match(app, /window\.addEventListener\("popstate", onBackOrForward\)/);
   // The framework fetches the page again on every Back (a reload on the static site): a move within the page skips that,
   // and only while Baseline is the page on screen.

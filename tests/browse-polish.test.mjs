@@ -36,7 +36,7 @@ test("the public page saves own targets only and words a published target as a s
   assert.match(catalogue, /targets: \{ \.\.\.dashboard\.targets, \.\.\.targets \},\s*usedTargets: \{ \.\.\.dashboard\.usedTargets, \.\.\.usedTargets \},/);
   assert.match(catalogue, /targets: changedTargets\(dashboard\.targets, dashboard\.publishedTargets\),\s*usedTargets: changedTargets\(dashboard\.usedTargets, dashboard\.publishedUsedTargets\),/);
   assert.match(browser, /!data\?\.publicPreview \? "Target price" : isOwnTarget\(data\.targets, data\.publishedTargets, modelKey\) \? "Your target" : "Suggested target"/);
-  assert.match(hero, /data\?\.publicPreview && isOwnTarget\(data\.targets, data\.publishedTargets, selected\.offer\.modelKey\) \? "your target" : "target"/);
+  assert.match(hero, /\{selected\.delta <= 0 \? "below target" : "above target"\}/, "the home chip stays short: a longer one overflows the card on small phones");
   assert.match(dialogs, /isOwnTarget\(data\?\.targets, data\?\.publishedTargets, modelKey\) \? "Your target" : "Suggested target"/);
   assert.doesNotMatch(glossary["target-public"].title, /your/i);
   assert.match(glossary["target-public"].text, /suggested by Baseline/);
@@ -63,7 +63,17 @@ test("the name search needs every typed word, in any order, and ignores case and
   assert.equal(matchesNameSearch("1.25", "Luxilon", "ALU Power 1.25"), true);
   assert.equal(matchesNameSearch("alu", undefined, "Luxilon ALU Power"), true);
   assert.equal(matchesNameSearch("reso", "Asics", "Men's Gel-Resolution X"), true, "a word still being typed");
-  assert.equal(matchesNameSearch("olution", "Asics", "Men's Gel-Resolution X"), false, "never from the middle of a word");
+  // Stores write some names as one word: letters are also found inside a longer word.
+  assert.equal(matchesNameSearch("tour pro", "Yonex", "Yonex Polytour Pro 125"), true);
+  assert.equal(matchesNameSearch("poly tour 125", "Yonex", "Yonex Polytour Pro 125"), true);
+  assert.equal(matchesNameSearch("court lite 4", "Nike", "NikeCourt Lite 4"), true);
+  assert.equal(matchesNameSearch("sonic", "adidas", "adidas Adizero Ubersonic 5"), true);
+  assert.equal(matchesNameSearch("gel resolution asics", "Asics", "Asics GelResolution 9"), true);
+  // Numbers must start a word, so a gauge or version does not match part of another number.
+  assert.equal(matchesNameSearch("17", "Babolat", "RPM Blast 117"), false);
+  assert.equal(matchesNameSearch("9", "Asics", "Court FF 3 1995"), false);
+  assert.equal(matchesNameSearch("9", "Asics", "Gel-Resolution 9"), true);
+  assert.equal(matchesNameSearch("man", "Brand", "Woman's Trainer"), false);
   for (const query of ["mens", "men", "mens gel resolution"]) {
     assert.equal(matchesNameSearch(query, "Asics", "Men's Gel-Resolution X"), true, query);
     assert.equal(matchesNameSearch(query, "Asics", "Women's Gel-Resolution X"), false, `${query} must not find a women's shoe`);
@@ -73,8 +83,10 @@ test("the name search needs every typed word, in any order, and ignores case and
   assert.equal(matchesNameSearch("gel resolution", "Asics", "GelResolution 9"), true, "and typed words may be one word in the name");
   for (const query of ["ヨネックス", "!!!", "½"]) assert.equal(matchesNameSearch(query, "Yonex", "Poly Tour Pro"), false, `${query}: nothing searchable is not a match for everything`);
   // A string card covers several gauges and package listings: the page passes its format, gauges and every listing title.
-  const card = ["Babolat", "Babolat RPM Blast 16 Tennis String Set", "Polyester", "Set", "16", "17", "Babolat RPM Blast 16 Tennis String Set", "Babolat RPM Blast 17 Black 12m"];
+  const card = ["Babolat", "Babolat RPM Blast 16 Tennis String Set", "Polyester", "Set", "16 16g gauge", "17 17g gauge", "Babolat RPM Blast 16 Tennis String Set", "Babolat RPM Blast 17 Black 12m"];
   assert.equal(matchesNameSearch("rpm blast 17", ...card), true);
+  assert.equal(matchesNameSearch("rpm blast 17g", ...card), true);
+  assert.equal(matchesNameSearch("rpm blast 17 gauge", ...card), true);
   assert.equal(matchesNameSearch("rpm blast black", ...card), true);
   assert.equal(matchesNameSearch("rpm blast 18", ...card), false);
 });
@@ -82,8 +94,10 @@ test("the name search needs every typed word, in any order, and ignores case and
 test("the strings and shoes pages have a name search, and shoes open at the lowest price", async () => {
   const [strings, shoes] = await Promise.all([read("app/ui/StringMarket.tsx"), read("app/ui/ShoeMarket.tsx")]);
   for (const source of [strings, shoes]) assert.match(source, /<label className="market-search"><span>Search<\/span><input type="search"/);
-  assert.match(strings, /matchesNameSearch\(search, group\.brand, group\.title, group\.type, group\.format, \.\.\.group\.gauges\.filter\(\(gauge\) => gauge !== "Not listed"\), \.\.\.group\.offers\.map\(\(offer\) => offer\.title\)\)/);
-  assert.match(shoes, /matchesNameSearch\(search, group\.brand, group\.title, group\.gender === "Not listed" \? "" : group\.gender, group\.court === "Not listed" \? "" : group\.court, \.\.\.group\.offers\.map\(\(offer\) => offer\.title\)\)/);
+  assert.match(strings, /matchesNameSearch\(search, group\.brand, group\.title, group\.type, group\.format, \.\.\.group\.gauges\.filter\(\(gauge\) => gauge !== "Not listed"\)\.map\(\(gauge\) => `\$\{gauge\} \$\{gauge\}g gauge`\), \.\.\.group\.offers\.map\(\(offer\) => offer\.title\)\)/);
+  assert.match(shoes, /matchesNameSearch\(search, group\.brand, group\.title, shoeSearchWords\(group\), \.\.\.group\.offers\.map\(\(offer\) => offer\.title\)\)/);
+  assert.match(shoes, /group\.gender === "Junior" \? "kids jr youth" : ""/);
+  assert.match(shoes, /group\.key\.endsWith\(":wide"\) \? "wide" : ""/);
   assert.match(shoes, /const defaultShoeSort: ShoeSort = "price-asc";/);
   assert.match(shoes, /useState<ShoeSort>\(defaultShoeSort\)/);
   assert.match(shoes, /setSort\(defaultShoeSort\);/, "Clear returns to the default order");

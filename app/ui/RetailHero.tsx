@@ -4,7 +4,6 @@ import { hasAffiliateLinks } from "./affiliate-disclosure";
 import { AffiliateNote } from "./AffiliateNote";
 import type { Dashboard, OpportunityMode, RacquetSpec } from "./baseline-types";
 import { money, outboundHref, outboundRel, relativeTime } from "./baseline-catalogue";
-import { isOwnTarget } from "../lib/own-targets";
 import { sourceHealthLine } from "../lib/source-health-text";
 import type { Opportunity } from "./dashboard-insights";
 import { PatternBadge, RacquetName } from "./racquet-visuals";
@@ -76,7 +75,7 @@ export function RetailHero({ data, loading, checking, error, notice, opportuniti
             <div className="opportunity-badges">
               <PatternBadge pattern={specs[selected.offer.modelKey]?.pattern} compact />
               {selected.watchlist && <span className={selected.delta <= 0 ? "target-hit" : ""}>
-                {money.format(Math.abs(selected.delta))} {selected.delta <= 0 ? "below" : "above"} {data?.publicPreview && isOwnTarget(data.targets, data.publishedTargets, selected.offer.modelKey) ? "your target" : "target"}
+                {money.format(Math.abs(selected.delta))} {selected.delta <= 0 ? "below target" : "above target"}
               </span>}
               <span>{selected.stores} {selected.stores === 1 ? "retailer" : "retailers"}</span>
               {selected.mode === "tour" && (selected.tourPresence ?? 0) > 0 && <span>{selected.tourPresence} reported tour players</span>}

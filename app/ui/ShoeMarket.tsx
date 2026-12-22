@@ -28,6 +28,17 @@ export function shoeColourway(title: string) {
     ?? "";
 }
 
+// Words people type that store titles often leave out: the fit ("kids" for junior
+// shoes), the court type, and "wide" for wide models.
+function shoeSearchWords(group: ShoeGroup) {
+  return [
+    group.gender === "Not listed" ? "" : group.gender,
+    group.gender === "Junior" ? "kids jr youth" : "",
+    group.court === "Not listed" ? "" : group.court,
+    group.key.endsWith(":wide") ? "wide" : "",
+  ].join(" ");
+}
+
 // The page opens with the lowest prices first, as a price comparison should.
 const defaultShoeSort: ShoeSort = "price-asc";
 
@@ -82,7 +93,7 @@ export function useShoeMarket(shoeOffers: ShoeOffer[] | undefined) {
       && (brandFilter === "all" || group.brand === brandFilter)
       // Listing titles carry the colourway, so "resolution white" finds it too; the fit is
       // searched as well, because many store titles leave "men's" or "women's" out.
-      && matchesNameSearch(search, group.brand, group.title, group.gender === "Not listed" ? "" : group.gender, group.court === "Not listed" ? "" : group.court, ...group.offers.map((offer) => offer.title)));
+      && matchesNameSearch(search, group.brand, group.title, shoeSearchWords(group), ...group.offers.map((offer) => offer.title)));
     const best = (group: ShoeGroup) => shoePriceFor(group.bestOffer, sizeFilter);
     return [...matches].sort((a, b) => {
       if (sort === "price-asc") return (best(a)?.price ?? Infinity) - (best(b)?.price ?? Infinity);
