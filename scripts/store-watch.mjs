@@ -60,19 +60,22 @@ export function updateStoreWatch(previousWatch, state) {
   for (const [key, row] of countsByStore(state)) {
     const before = previousWatch?.[key];
     // After a warning about a partial drop, the smaller count is the new usual.
-    const settled = before?.warnedAt && row.count > 0;
+    const settled = before?.warnedCount > 0 && row.count > 0;
     const low = !settled && isLow(row.count, before?.usual ?? 0);
     watch[key] = low
-      ? { ...row, usual: before.usual, lastGoodAt: before.lastGoodAt, lowSince: before.lowSince ?? checkedAt, warnedAt: before.warnedAt ?? null }
-      : { ...row, usual: nextUsual(row.count, settled ? 0 : before?.usual), lastGoodAt: row.count ? checkedAt : null, lowSince: null, warnedAt: null };
+      ? { ...row, usual: before.usual, lastGoodAt: before.lastGoodAt, lowSince: before.lowSince ?? checkedAt, warnedAt: before.warnedAt ?? null, warnedCount: before.warnedCount ?? null }
+      : { ...row, usual: nextUsual(row.count, settled ? 0 : before?.usual), lastGoodAt: row.count ? checkedAt : null, lowSince: null, warnedAt: null, warnedCount: null };
   }
   const watched = Object.values(watch).filter(isWatched);
   const low = watched.filter((row) => row.lowSince);
-  // Most stores failing in the same check empties the site, so that can't wait a day.
-  const wait = low.length > watched.length / 2 ? 0 : waitMs;
+  // Most stores answering with empty lists empties the site at once, so that
+  // can't wait. (A store that doesn't answer keeps its saved prices for a day.)
+  const wait = low.filter((row) => row.answered).length > watched.length / 2 ? 0 : waitMs;
   const due = new Set(low.filter((row) => !row.warnedAt && now - Date.parse(row.lowSince) >= wait).map((row) => row.store));
   // One warning covers every part of the store that is down.
-  for (const row of low) if (due.has(row.store)) row.warnedAt ??= checkedAt;
+  for (const row of Object.values(watch)) {
+    if (row.lowSince && !row.warnedAt && due.has(row.store)) Object.assign(row, { warnedAt: checkedAt, warnedCount: row.count });
+  }
   return watch;
 }
 
@@ -119,6 +122,6 @@ export function describeWarnings(warnings) {
   return {
     title: oneLine(`No prices from ${named.join("; ")}`),
     lines: warnings.map(({ store, parts, count, usual, lastGoodAt, error }) => oneLine(`${store}: ${count} of its usual ${usual} listings (${parts.join(", ")}). `
-      + `Last normal check: ${lastGoodAt ? torontoDay(lastGoodAt) : "unknown"}. ${error ? `Error: ${error}` : "It answers, but without listings."}`)),
+      + `Last normal check: ${lastGoodAt ? torontoDay(lastGoodAt) : "unknown"}. ${error ? `Error: ${error}` : count ? "It answers, but most listings are gone." : "It answers, but without listings."}`)),
   };
 }

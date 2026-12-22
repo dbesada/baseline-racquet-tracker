@@ -62,10 +62,26 @@ test("short gaps, sold-out small stores and stores that never worked are not rep
 test("losing most of a store's listings is reported, then becomes its usual count", () => {
   const states = runChecks(60, (index) => ({ retailerResults: [...others, racquets("Shop", index < 3 ? 100 : 20)] }));
   assert.deepEqual(warnedChecks(states), [[11, "Shop"]]);
+  assert.match(describeWarnings(newStoreWarnings(states[11])).lines[0], /^Shop: 20 of its usual \d+ listings .* most listings are gone\.$/);
   assert.deepEqual(quietStores(states.at(-1)), []);
 });
 
-test("most stores failing together is reported at once, not after a day", () => {
+test("a warning covers the store's small lists, and a trickle after it is not a recovery", () => {
+  const states = runChecks(60, (index) => {
+    const error = index >= 15 ? "Shop: HTTP 500" : null;
+    return { retailerResults: [...others, racquets("Shop", index < 2 ? 147 : index < 15 || index > 40 ? 0 : 2, error)], ballSourceResults: [racquets("Shop", index < 2 ? 4 : 0, error)] };
+  });
+  assert.deepEqual(warnedChecks(states), [[10, "Shop"]]);
+  assert.deepEqual(newStoreWarnings(states[10])[0].parts, ["racquets", "balls"]);
+  assert.deepEqual(quietStores(states[30]).map((row) => [row.store, row.count, row.usual]), [["Shop", 2, 151]]);
+});
+
+test("one check in which no store can be reached is not reported: saved prices stay up for a day", () => {
+  const states = runChecks(20, (index) => ({ retailerResults: others.map((row) => (index === 4 || index === 9 ? { ...row, ok: false, offers: 0, error: "fetch failed" } : row)) }));
+  assert.deepEqual(warnedChecks(states), []);
+});
+
+test("most stores answering with empty lists is reported at once, not after a day", () => {
   const states = runChecks(12, (index) => ({ retailerResults: others.map((row, position) => (index >= 4 && position < 5 ? { ...row, offers: 0 } : row)) }));
   assert.deepEqual([...new Set(warnedChecks(states).map(([index]) => index))], [4]);
   assert.equal(describeWarnings(newStoreWarnings(states[4])).title, "No prices from A (racquets); B (racquets); C (racquets); 2 more");
