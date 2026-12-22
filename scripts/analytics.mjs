@@ -163,7 +163,7 @@ export function summarizeAnalytics(analytics, { clicks = [], dashboard = {}, day
       freshOffers: dashboard.sourceHealth?.freshOffers ?? 0,
       liveSources: dashboard.sourceHealth?.liveSources ?? 0,
       totalSources: dashboard.sourceHealth?.totalSources ?? 0,
-      quietStores: dashboard.quietStores ?? [],
+      quietStores: dashboard.quietStores,
       dropsLast24Hours: dashboard.dropsLast24Hours ?? 0,
       lastChecked: dashboard.lastCheck?.checkedAt ?? null,
     },
