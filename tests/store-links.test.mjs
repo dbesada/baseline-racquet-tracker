@@ -22,9 +22,16 @@ test("the racquet pop-up leads with the lowest price and its store link, and the
   const alert = await source("PriceAlertControl.tsx");
   assert.match(alert, /<details className="price-alert" open=\{open\}/);
   assert.match(alert, /useState\(Boolean\(defaultOpen\)\)/);
+  assert.match(dialogs, /<PriceAlertControl key=\{modelKey\} modelKey=\{modelKey\} target=\{target\} currentPrice=\{alertPrice\} followsGrip=\{otherGrip\} defaultOpen=\{alertOpen\}/);
+  // A pre-order listing is not headed "Best price": racquet offers always arrive as in stock, so the title decides.
+  assert.match(dialogs, /preorderTitle\.test\(best\.title\) \? "Pre-order price" : "Best price"/);
   // The bell on a racquet card still opens the form ready to fill in.
   assert.match(await source("RacquetBrowser.tsx"), /className="target-alert" onClick=\{\(\) => cards\.onOpenAlert\(modelKey\)\}/);
-  assert.match(await source("BaselineApp.tsx"), /const openRacquetAlert = \(modelKey: string\) => \{ setRacquetTab\("specs"\); setRacquetAlertOpen\(true\); setRetailerModelKey\(modelKey\); \};/);
+  const app = await source("BaselineApp.tsx");
+  assert.match(app, /alertOpen=\{racquetAlertOpen\}/);
+  // Alerts follow the priced grip, so the form is given that grip's price, not the visitor's.
+  assert.match(app, /uniqueRetailerOffers\(\(dashboard\?\.offers \?\? \[\]\)\.filter\(\(offer\) => offer\.modelKey === retailerModelKey && offer\.inStock && offer\.currentPrice !== null\)\)\[0\]\?\.currentPrice \?\? null/);
+  assert.match(app, /const openRacquetAlert = \(modelKey: string\) => \{ setRacquetTab\("specs"\); setRacquetAlertOpen\(true\); setRetailerModelKey\(modelKey\); \};/);
 });
 
 test("featured order lists racquets with a price before those without, and cards never wait long to appear", async () => {

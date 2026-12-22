@@ -14,11 +14,12 @@ export function startingTarget(target, currentPrice) {
   return target > 0 && !targetAlreadyMet(target, currentPrice) ? String(target) : "";
 }
 
-// What the form says once an alert is saved. `format` writes a number as a price.
-export function savedAlertMessage(mode, target, currentPrice, format) {
+// What the form says once an alert is saved. `format` writes a number as a
+// price. `grip`: the grip alerts are priced in, when it is not the visitor's.
+export function savedAlertMessage(mode, target, currentPrice, format, grip) {
   if (mode !== "target") return "We'll notify you whenever the best price drops.";
   if (targetAlreadyMet(target, currentPrice)) {
-    return `Saved, but the price is already ${format(currentPrice)}. This alert stays quiet until the price goes above ${format(target)} and comes back down. To hear about the next drop, choose "On any price drop".`;
+    return `Saved, but the ${grip ? `${grip} ` : ""}price is already ${format(currentPrice)}. This alert stays quiet until the price goes above ${format(target)} and comes back down. To hear about the next drop, choose "On any price drop".`;
   }
   return `We'll notify you when it's ${format(target)} or less.`;
 }

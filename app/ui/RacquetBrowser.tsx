@@ -2,12 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BrandViewKey, CatalogueMetric, CatalogueSort, Dashboard, GripSize, HeadSizeFilter, PatternFilter, RacquetSpec, TargetEditor, WeightFilter } from "./baseline-types";
-import { accents, alphabeticalBrandList, cataloguePageSize, featuredByBrand, gripOptions, matchesCatalogueFilters, maxCompareFrames, modelBrand, money, outboundHref, outboundRel, relativeTime, sortCatalogueKeys, specNumber, uniqueRetailerOffers, validationPresentation } from "./baseline-catalogue";
+import { accents, alphabeticalBrandList, cataloguePageSize, featuredByBrand, gripOptions, matchesCatalogueFilters, maxCompareFrames, modelBrand, money, outboundHref, outboundRel, preorderTitle, relativeTime, sortCatalogueKeys, specNumber, uniqueRetailerOffers, validationPresentation } from "./baseline-catalogue";
 import { CardSpecs, PatternBadge, PlayerFit, PlayRatings, RacquetImage, RacquetName } from "./racquet-visuals";
 import { SaleRack } from "./SaleRack";
 import { TermHelp } from "./TermTip";
-
-const preorderTitle = /pre[- ]?order|preorder|reserve now|coming soon/i;
 
 // Cards fade in one after another. Only the first few of each page wait their
 // turn, so a card far down the list is never held back for seconds.

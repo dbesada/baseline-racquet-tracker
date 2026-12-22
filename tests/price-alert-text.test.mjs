@@ -25,6 +25,8 @@ test("the saved message tells the truth about a target that is already met", () 
   assert.match(met, /already \$309/);
   assert.match(met, /goes above \$340 and comes back down/);
   assert.doesNotMatch(met, /We'll notify you when it's/);
+  // A visitor on another grip is told which grip's price the alert follows.
+  assert.match(savedAlertMessage("target", 340, 309, price, "L3"), /the L3 price is already \$309/);
 });
 
 test("the wording matches what the alert sender does with a target that is already met", async () => {

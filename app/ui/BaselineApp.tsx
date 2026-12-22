@@ -116,6 +116,10 @@ export function BaselineApp() {
   const marketplaceHealth = useMemo(() => computeMarketplaceHealth(data), [data]);
   const retailerModelOffers = useMemo(() => retailerModelKey ? uniqueRetailerOffers((data?.offers ?? []).filter((offer) => offer.modelKey === retailerModelKey && offer.currentPrice !== null && (offer.inStock || /pre[- ]?order|coming soon/i.test(offer.title)))) : [], [data, retailerModelKey]);
 
+  // Alerts follow the priced grip, whichever grip the visitor chose: its best price today
+  // (a fresh price before a last-verified one, as the alert sender picks it).
+  const retailerModelAlertPrice = useMemo(() => retailerModelKey ? uniqueRetailerOffers((dashboard?.offers ?? []).filter((offer) => offer.modelKey === retailerModelKey && offer.inStock && offer.currentPrice !== null))[0]?.currentPrice ?? null : null, [dashboard, retailerModelKey]);
+
   const catalogue = useRacquetCatalogue(data, resolvedRacquetSpecs, catalogueMetrics, activeBrand);
   const specialEditions = useSpecialEditions(data?.specialOffers ?? data?.offers, data?.gripSize ?? "L3");
   const stringMarket = useStringMarket(data?.stringOffers);
@@ -728,6 +732,7 @@ export function BaselineApp() {
         modelKey={retailerModelKey}
         data={data}
         offers={retailerModelOffers}
+        alertPrice={retailerModelAlertPrice}
         spec={resolvedRacquetSpecs[retailerModelKey]}
         tab={racquetTab}
         alertOpen={racquetAlertOpen}

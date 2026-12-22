@@ -8,7 +8,7 @@ import { listAlerts, pushSupport, removeAlert, saveAlert, type AlertMode, type P
 // "Price alert" in a racquet's pop-up: a browser notification when the
 // racquet reaches the visitor's target price, or on any price drop. It is one
 // line until opened, so the price and specs come first.
-// `currentPrice`: today's best price in the grip alerts follow, when known.
+// `currentPrice`: today's best price in the grip alerts follow, when there is one.
 // `followsGrip`: the grip alerts are priced in, when it is not the visitor's.
 // `defaultOpen`: start with the form showing (the bell on a racquet card).
 export function PriceAlertControl({ modelKey, target, currentPrice, followsGrip, defaultOpen, onSaved }: { modelKey: string; target: number; currentPrice?: number | null; followsGrip?: string; defaultOpen?: boolean; onSaved?: (mode: AlertMode) => void }) {
@@ -46,7 +46,7 @@ export function PriceAlertControl({ modelKey, target, currentPrice, followsGrip,
     try {
       const alerts = await saveAlert(modelKey, mode, mode === "target" ? value : undefined);
       setSaved(alerts[modelKey] ?? null);
-      setMessage(savedAlertMessage(mode, value, currentPrice, money.format));
+      setMessage(savedAlertMessage(mode, value, currentPrice, money.format, followsGrip));
       onSaved?.(mode);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "The alert could not be saved.");
@@ -81,7 +81,7 @@ export function PriceAlertControl({ modelKey, target, currentPrice, followsGrip,
           <input type="radio" name={`alert-${modelKey}`} checked={mode === "target"} onChange={() => setMode("target")} />
           <span>When it reaches my target</span>
           <span className="price-alert-target">$<input inputMode="decimal" value={targetDraft} placeholder="Price" onChange={(event) => { setTargetDraft(event.target.value); setMode("target"); }} aria-label="Target price in Canadian dollars" /></span>
-          {targetAlreadyMet(Number(targetDraft), currentPrice) && <small className="price-alert-met">The best price is already {money.format(currentPrice ?? 0)}. Enter a lower target, or choose any price drop.</small>}
+          {targetAlreadyMet(Number(targetDraft), currentPrice) && <small className="price-alert-met">The best {followsGrip ? `${followsGrip} ` : ""}price is already {money.format(currentPrice ?? 0)}. Enter a lower target, or choose any price drop.</small>}
         </label>
         <label className={mode === "drop" ? "active" : ""}>
           <input type="radio" name={`alert-${modelKey}`} checked={mode === "drop"} onChange={() => setMode("drop")} />

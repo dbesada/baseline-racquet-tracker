@@ -459,9 +459,9 @@ h2 { margin: 0; font-size: clamp(2rem, 3.5vw, 3.6rem); letter-spacing: -.055em; 
 .special-card-body h3 { margin: 0; font-size: 1.03rem; line-height: 1.18; letter-spacing: -.025em; }
 .special-frame-thumb { width: 90px; height: 124px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.82); }
 .special-frame-thumb img { width: 100%; height: 100%; object-fit: contain; padding: 3px; mix-blend-mode: multiply; }
-.special-card-footer { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+.special-card-footer { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
 .special-price-label { display: block; margin-bottom: 4px; color: var(--muted); font-family: var(--font-geist-mono), monospace; font-size: .5rem; font-weight: 850; letter-spacing: .09em; text-transform: uppercase; }
-.special-price-link { display: block; min-width: 0; color: inherit; text-decoration: none; }
+.special-price-link { display: block; flex: 1 1 150px; min-width: 0; color: inherit; text-decoration: none; }
 .special-price-link:hover .special-price { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .special-price-label i, .string-card-price small i, .accessory-card-price small i { font-style: normal; }
 .special-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px; font-size: 1.35rem; font-weight: 900; letter-spacing: -.045em; }
@@ -1152,7 +1152,10 @@ footer > span { text-align: right; letter-spacing: .12em; }
   .source-health-state { padding-right: 10px; }
   .source-health details { margin-left: auto; }
   .source-health-details { position: fixed; top: auto; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); left: 16px; width: auto; }
+  /* Filters sit two to a row where their values fit; String pattern and Sort by take a full row. */
   .catalogue-controls { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 13px; }
+  .catalogue-controls label:nth-last-of-type(-n+2) { grid-column: 1 / -1; }
+  .catalogue-controls select { padding: 10px 8px; font-size: 16px !important; }
   .catalogue-control-copy { display: flex; justify-content: space-between; align-items: baseline; }
   .catalogue-control-copy .settings-label { margin-bottom: 0; }
   .catalogue-controls select { min-height: 43px; font-size: .74rem; }
@@ -1191,16 +1194,22 @@ footer > span { text-align: right; letter-spacing: .12em; }
   .special-market-summary, .string-market-summary, .accessory-market-summary { display: none; }
   .special-market-grid { grid-template-columns: 1fr; }
   .special-market-card { min-height: 240px; }
-  .string-controls, .special-controls { padding: 13px; }
+  .string-controls { padding: 13px; }
+  .string-controls label:first-of-type, .string-controls label:last-of-type { grid-column: 1 / -1; }
+  .string-controls select { padding: 0 8px; font-size: 16px !important; }
+  .special-controls { grid-template-columns: 1fr; padding: 13px; }
   .special-controls .catalogue-control-copy { display: flex; justify-content: space-between; align-items: baseline; }
   .special-controls select { min-height: 43px; font-size: .82rem; }
   .string-controls .catalogue-control-copy { display: flex; justify-content: space-between; align-items: baseline; }
   .string-controls select { min-height: 43px; font-size: .74rem; }
   .string-grid { grid-template-columns: 1fr; }
   .string-card-identity { min-height: 100px; }
-  .accessory-controls { padding: 13px; }
+  .accessory-controls { grid-template-columns: 1fr; padding: 13px; }
+  /* Shoes and balls have short values: two to a row, with Sort (and the ball package) on a full row. */
+  .shoe-market .accessory-controls, .ball-market .accessory-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .shoe-market .accessory-controls label:last-of-type, .ball-market .accessory-controls label:nth-last-of-type(-n+2) { grid-column: 1 / -1; }
+  .shoe-market .accessory-controls select, .ball-market .accessory-controls select { padding: 0 8px; font-size: 16px !important; }
   .accessory-controls .catalogue-control-copy { display: flex; justify-content: space-between; align-items: baseline; }
-  .accessory-controls .accessory-search { grid-column: 1 / -1; }
   .accessory-controls select, .accessory-controls input { min-height: 43px; font-size: .74rem; }
   .accessory-grid { grid-template-columns: 1fr; }
   .accessory-card-identity { min-height: 104px; }
@@ -1296,9 +1305,6 @@ select:disabled { color: #596760; opacity: .72; }
 
 @media (max-width: 720px) {
   select { min-height: 48px; font-size: 1rem !important; }
-  /* Filters sit two to a row on phones: less side padding keeps the chosen value readable. */
-  .catalogue-controls select { padding: 10px 8px; }
-  .string-controls select, .special-controls select, .accessory-controls select { padding: 0 8px; }
 }
 
 @media (max-width: 620px) and (prefers-color-scheme: dark) {

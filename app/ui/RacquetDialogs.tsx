@@ -5,7 +5,7 @@ import { useState } from "react";
 import { hasAffiliateLinks } from "./affiliate-disclosure";
 import { AffiliateNote } from "./AffiliateNote";
 import type { Dashboard, Offer, RacquetSpec } from "./baseline-types";
-import { maxCompareFrames, modelBrand, modelImage, money, outboundHref, outboundRel, patternPresentation, relativeTime, standardizedSpecDisplay, validationPresentation } from "./baseline-catalogue";
+import { maxCompareFrames, modelBrand, modelImage, money, outboundHref, outboundRel, patternPresentation, preorderTitle, relativeTime, standardizedSpecDisplay, validationPresentation } from "./baseline-catalogue";
 import { racquetHash } from "./racquet-link";
 import { PriceAlertControl } from "./PriceAlertControl";
 import { PriceHistory } from "./PriceHistory";
@@ -65,10 +65,12 @@ function CopyRacquetLink({ modelKey }: { modelKey: string }) {
 // A racquet's own pop-up: its full specifications and every retailer's price.
 // Opened from a racquet's name or photo (Specs tab) or "Browse every retailer"
 // (Retailers tab).
-export function RetailerDialog({ modelKey, data, offers, spec, tab, alertOpen, compared, compareFull, onTabChange, onToggleCompare, onPreviewImage, onAlertSaved, onClose }: {
+export function RetailerDialog({ modelKey, data, offers, alertPrice, spec, tab, alertOpen, compared, compareFull, onTabChange, onToggleCompare, onPreviewImage, onAlertSaved, onClose }: {
   modelKey: string;
   data: Dashboard | null;
   offers: Offer[];
+  /** Today's best price in the grip that alerts follow, when there is one. */
+  alertPrice: number | null;
   spec?: RacquetSpec;
   tab: RacquetDialogTab;
   /** Open with the price alert form showing. */
@@ -89,7 +91,6 @@ export function RetailerDialog({ modelKey, data, offers, spec, tab, alertOpen, c
   const otherGrip = data && data.gripSize !== pricedGrip ? pricedGrip : undefined;
   // The lowest price, shown first with a link to the store whichever tab is open.
   const best = offers[0];
-  const inStockPrice = offers.find((offer) => offer.inStock)?.currentPrice ?? null;
   return (
     <div className="retailer-modal-backdrop" role="presentation" onMouseDown={closeOnBackdrop(onClose)}>
       <section className="retailer-modal" role="dialog" aria-modal="true" aria-labelledby="retailer-modal-title">
@@ -101,7 +102,7 @@ export function RetailerDialog({ modelKey, data, offers, spec, tab, alertOpen, c
           <button className="retailer-modal-close" onClick={onClose} aria-label="Close racquet details">×</button>
         </div>
         {best?.currentPrice != null && <a className="racquet-dialog-best" href={outboundHref(best.id)} target="_blank" rel={outboundRel}>
-          <span className="racquet-dialog-best-price"><small>{best.sourceState === "stale" ? "Last verified price" : best.inStock ? "Best price" : "Pre-order price"}</small><strong>{money.format(best.currentPrice)}</strong></span>
+          <span className="racquet-dialog-best-price"><small>{best.sourceState === "stale" ? "Last verified price" : preorderTitle.test(best.title) ? "Pre-order price" : "Best price"}</small><strong>{money.format(best.currentPrice)}</strong></span>
           <span className="racquet-dialog-best-store">at <b>{best.store}</b></span>
           <span className="racquet-dialog-best-cta">View deal <i aria-hidden="true">↗</i></span>
         </a>}
@@ -116,7 +117,7 @@ export function RetailerDialog({ modelKey, data, offers, spec, tab, alertOpen, c
             <button className={`racquet-dialog-compare ${compared ? "on" : ""}`} disabled={!compared && compareFull} onClick={() => onToggleCompare(modelKey)}>{compared ? "✓ In comparison" : compareFull ? "Comparison full" : "+ Compare"}</button>
           </div>
         </div>
-        <PriceAlertControl key={modelKey} modelKey={modelKey} target={target} currentPrice={otherGrip ? null : inStockPrice} followsGrip={otherGrip} defaultOpen={alertOpen} onSaved={onAlertSaved} />
+        <PriceAlertControl key={modelKey} modelKey={modelKey} target={target} currentPrice={alertPrice} followsGrip={otherGrip} defaultOpen={alertOpen} onSaved={onAlertSaved} />
         <div id="racquet-panel" role="tabpanel" aria-labelledby={tab === "specs" ? "racquet-tab-specs" : "racquet-tab-retailers"}>
         {tab === "specs" ? <>
           <PlayerFit spec={spec} />
