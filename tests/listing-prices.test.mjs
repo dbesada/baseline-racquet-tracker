@@ -31,6 +31,7 @@ test("a listing that names another generation or variant is not priced as the cu
     "Yonex EZONE 98 9th Gen", "Yonex VCORE 100L Sand Beige", "Yonex EZONE 98 v7", "Yonex VCORE 98L (7th generation)", "Yonex VCORE 95 (2023)",
     "Yonex VCORE 98 Tour (2023)", "Wilson Pro Staff 97 v15", "Wilson Shift 99 Pro V1", "Wilson RF 01 Future", "Babolat Pure Strike 16x19 (3rd Gen.)",
     "Dunlop CX 200 OS 2024", "Dunlop CX 200 18x20 2027", "Dunlop FX 500 Lite", "Tecnifibre TF-40 305 16M", "Babolat Pure Aero 98 (Gen 9) x 2 Matched Pair",
+    "Babolat Pure Strike 98 16/19 (305g) 101406-323", "Tecnifibre TF40 (305g) 16x19 14TF430563",
   ]) assert.equal(classify(title), null, title);
   for (const [title, modelKey] of [
     ["Yonex VCORE 100 Alpha SL Strung (8th Gen.)", "vcore-alpha"], ["Yonex EZONE 98 (8th Gen.) Blast Blue", "ezone-98"], ["Yonex EZONE 98 v8 Espresso Brown", "ezone-98"],

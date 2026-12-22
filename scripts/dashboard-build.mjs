@@ -97,7 +97,7 @@ export function mergeMonitorState(dashboard, state, now = Date.now()) {
   dashboard.offers = offers;
   // The grip these prices are for, and offers that only come in other grips.
   dashboard.pricedGripSize = state.gripSize ?? "L3";
-  dashboard.otherGripOffers = (state.otherGripOffers ?? []).map(dashboardOffer);
+  dashboard.otherGripOffers = (state.otherGripOffers ?? []).map((offer) => ({ ...dashboardOffer(offer), specs: null }));
   dashboard.saleOffers = pickSaleOffers(offers);
   dashboard.specialOffers = (state.specialOffers ?? []).map((offer) => ({
     id: offer.id,

@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { classify, classifyPageText, classifyUsed, isAccessory, parseAmazonPrice, decodeHtmlAttribute, productJsonLd, jsonLdOffer } from "../app/lib/catalog-matching.js";
+import { classify, classifyPageText, classifyUsed, hasOlderModelCode, isAccessory, parseAmazonPrice, decodeHtmlAttribute, productJsonLd, jsonLdOffer } from "../app/lib/catalog-matching.js";
 import { gripSizesIn, pricesByGrip } from "../app/lib/grip-size.js";
 import { defaultTargets, modelNames } from "../app/lib/racquet-catalogue.js";
 import { listingPhoto, pickRetailerPhotos } from "../app/lib/retailer-photos.js";
@@ -1627,7 +1627,7 @@ async function fetchStore([store, origin, url, kind]) {
     const matchingVariants = product.variants.map((variant) => ({
       variant,
       gripSizes: offerGripSizes(product.title, [`${variant.option1 ?? ""} ${variant.title}`]),
-      modelKey: classify(`${productName} ${variant.title ?? ""} ${variant.sku ?? ""}`) ?? parentModelKey ?? "other-sale",
+      modelKey: classify(`${productName} ${variant.title ?? ""} ${variant.sku ?? ""}`) ?? (hasOlderModelCode(variant.sku) ? null : parentModelKey) ?? "other-sale",
     })).filter(({ variant, gripSizes }) => variant.available && gripSizes.length);
     const groups = new Map();
     for (const item of matchingVariants) groups.set(item.modelKey, [...(groups.get(item.modelKey) ?? []), item]);

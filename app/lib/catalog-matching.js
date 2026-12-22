@@ -13,14 +13,25 @@ const manufacturerModelCodes = new Map([
   ["WR149811", "blade-v9"], ["WR149911", "blade-98-18x20-v9"],
   ["WR078711", "blade-v8"], ["WR078811", "blade-98-18x20-v8"],
   ["101574", "pure-strike-97"], ["101576", "pure-strike-100-16x20"], ["101579", "pure-strike-100"],
-  ["101577", "pure-strike-98"], ["101524", "pure-strike-98"], ["101406", "pure-strike-98"],
-  ["101578", "pure-strike-98-18x20"], ["101526", "pure-strike-98-18x20"], ["101404", "pure-strike-98-18x20"],
-  ["14TF44056", "tf40-305"], ["14TF43056", "tf40-305"],
-  ["14TF44058", "tf40-305-18x20"], ["14TF43058", "tf40-305-18x20"],
+  ["101577", "pure-strike-98"], ["101524", "pure-strike-98"],
+  ["101578", "pure-strike-98-18x20"], ["101526", "pure-strike-98-18x20"],
+  ["14TF44056", "tf40-305"],
+  ["14TF44058", "tf40-305-18x20"],
 ]);
 
+// Codes of the generation before a tracked racquet, which stores often sell
+// under the same name: the 2019 Pure Strike and the 2023 TF40 305.
+const olderModelCodes = ["101406", "101404", "14TF43056", "14TF43058"];
+
+const compactCode = (evidence) => String(evidence ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+export function hasOlderModelCode(evidence) {
+  const compact = compactCode(evidence);
+  return olderModelCodes.some((code) => compact.includes(code));
+}
+
 export function manufacturerModelKey(evidence) {
-  const compact = String(evidence ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const compact = compactCode(evidence);
   return [...manufacturerModelCodes].find(([code]) => compact.includes(code))?.[1] ?? null;
 }
 
@@ -88,6 +99,7 @@ export function namesOtherGeneration(title, modelKey) {
 }
 
 export function classify(title) {
+  if (hasOlderModelCode(title)) return null;
   const codeMatch = manufacturerModelKey(title);
   if (codeMatch) return namesOtherGeneration(title, codeMatch) ? null : codeMatch;
   const modelKey = classifyByName(title);
