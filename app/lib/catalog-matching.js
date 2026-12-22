@@ -6,6 +6,7 @@
 // and production never ran the API's, so both were removed. Change matching
 // rules here only.
 
+import { gripLabels } from "./grip-size.js";
 import { modelNames } from "./racquet-catalogue.js";
 
 const manufacturerModelCodes = new Map([
@@ -23,16 +24,15 @@ const manufacturerModelCodes = new Map([
 // under the same name: the 2019 Pure Strike and the 2023 TF40 305.
 const olderModelCodes = ["101406", "101404", "14TF43056", "14TF43058"];
 
-const compactCode = (evidence) => String(evidence ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+// A code must be written as one piece: "(231015) — 2 (4 1/4)" is not 101524.
+const hasCode = (evidence, code) => new RegExp(`(?<!\\d)${code}`, "i").test(String(evidence ?? ""));
 
 export function hasOlderModelCode(evidence) {
-  const compact = compactCode(evidence);
-  return olderModelCodes.some((code) => compact.includes(code));
+  return olderModelCodes.some((code) => hasCode(evidence, code));
 }
 
 export function manufacturerModelKey(evidence) {
-  const compact = compactCode(evidence);
-  return [...manufacturerModelCodes].find(([code]) => compact.includes(code))?.[1] ?? null;
+  return [...manufacturerModelCodes].find(([code]) => hasCode(evidence, code))?.[1] ?? null;
 }
 
 export function hasStringPattern(evidence, mains, crosses) {
@@ -47,14 +47,22 @@ const modelYearAliases = {
   "pure-drive-100": ["2025", "2026"], // the 2026 Wimbledon edition of the 2025 frame
   "ezone-100": ["2025", "2026"], // the 8th generation, listed by some stores as 2026
   // Models whose display name has no year.
-  "ezone-98-tour": ["2025", "2026"], "ezone-100sl": ["2025", "2026"], "ezone-105": ["2025", "2026"], "ezone-alpha": ["2025", "2026"],
+  "ezone-98-tour": ["2025", "2026"], "ezone-98-plus": ["2025", "2026"], "ezone-100sl": ["2025", "2026"], "ezone-105": ["2025", "2026"], "ezone-alpha": ["2025", "2026"],
   "vcore-95": ["2026"], "vcore-98-tour": ["2026"], "vcore-100": ["2026"], "vcore-100d": ["2026"],
   "vcore-alpha": ["2026"], "vcore-ace": ["2026"], "vcore-play": ["2026"],
+  "pure-drive-98": ["2025", "2026"], "pure-drive-plus": ["2025", "2026"],
+  "pure-strike-97": ["2024", "2025", "2026"], "pure-strike-98": ["2024", "2025", "2026"], "pure-strike-98-18x20": ["2024", "2025", "2026"],
+  "pure-strike-100": ["2024", "2025", "2026"], "pure-strike-100-16x20": ["2024", "2025", "2026"],
   "instinct-mp": ["2025"],
 };
 
 function yearsIn(text) {
-  return [...String(text).matchAll(/(?<![0-9])(20[12][0-9])(?![0-9])/g)].map((match) => match[1]);
+  const value = String(text);
+  return [
+    ...[...value.matchAll(/(?<![0-9])(20[12][0-9])(?![0-9])/g)].map((match) => match[1]),
+    // "Yonex 22 EZONE 105" is the 2022 frame.
+    ...[...value.matchAll(/(?<![0-9])(2[0-9]) (?=ezone|vcore)/gi)].map((match) => `20${match[1]}`),
+  ];
 }
 
 export function namesOtherYear(title, modelKey) {
@@ -80,8 +88,9 @@ const generationColours = [
 ];
 
 function generationsIn(text) {
-  const value = String(text).toLowerCase().replace(/(\bv\s?\d{1,2})\.0\b/g, "$1").replace(/[^a-z0-9]+/g, " ").trim();
-  const patterns = [/\b(\d{1,2})(?:st|nd|rd|th) gen(?:eration)?\b/g, /\bgen(?:eration)? ?(\d{1,2})\b/g, /\bv ?(\d{1,2})\b/g, /\b0([5-9]) ?(?:ezone|vcore)\b/g];
+  // Without the grip: "(3rd Gen.) 4 3/8" is not generation 4.
+  const value = String(text).toLowerCase().replace(gripLabels, " | ").replace(/(\bv\s?\d{1,2})\.0\b/g, "$1").replace(/[^a-z0-9|]+/g, " ").trim();
+  const patterns = [/\b(\d{1,2})(?:st|nd|rd|th) gen(?:eration)?\b/g, /(?<!\b\d{1,2}(?:st|nd|rd|th) )\bgen(?:eration)? ?(\d{1,2})\b/g, /\bv ?(\d{1,2})\b/g, /\b0([5-9]) ?(?:ezone|vcore)\b/g];
   const named = patterns.flatMap((pattern) => [...value.matchAll(pattern)].map((match) => Number(match[1])));
   if (named.length) return named;
   const colours = generationColours.find(([line]) => line.test(value))?.[1] ?? [];
@@ -98,6 +107,18 @@ export function namesOtherGeneration(title, modelKey) {
     && !listingGenerations.some((generation) => modelGenerationList.includes(generation));
 }
 
+// For a title that names no year or generation: the store's photo often does
+// ("Head_SpeedMP_2024.png", "07vc100l.webp"). Screenshots are named by date.
+export function photoShowsOtherVersion(title, modelKey, imageUrl) {
+  if (yearsIn(title).length || generationsIn(title).length) return false;
+  let name = "";
+  try { name = decodeURIComponent(new URL(imageUrl).pathname.split("/").pop() ?? ""); } catch { return false; }
+  if (/screen ?shot|^(?:img|dsc|pxl)|^\d{8}/i.test(name)) return false;
+  const words = name.replace(/\.\w+$/, "").replace(/[_-]+/g, " ")
+    .replace(/\b0([5-9])(?:vc|ez)/gi, "0$1 vcore ").replace(/((?:ezone|vcore) ?\d{2,3})(20[12]\d)/gi, "$1 $2").replace(/(ezone|vcore)(20[12]\d)/gi, "$1 $2");
+  return namesOtherYear(words, modelKey) || namesOtherGeneration(words, modelKey);
+}
+
 export function classify(title) {
   if (hasOlderModelCode(title)) return null;
   const codeMatch = manufacturerModelKey(title);
@@ -109,7 +130,7 @@ export function classify(title) {
 // "Pure Drive+", "Pure Drive +" or "Pure Drive Plus", but not a racquet sold
 // "+ Backpack".
 function isPlusModel(raw, line) {
-  return new RegExp(`${line}\\s*(?:plus\\b|\\+)(?!\\s*(?:\\d+\\s+)?(?:free|bonus|backpack|bag|strings?|balls?|cover|keychain|cap|hat|dampeners?|overgrips?|grips?)\\b)`).test(raw);
+  return new RegExp(`${line}\\s*(?:plus\\b|\\+(?!\\s*(?:\\d+\\s+)?(?:free|bonus|backpack|bag|strings?|balls?|cover|keychain|cap|hat|dampeners?|overgrips?|grips?(?!\\s*(?:size\\s*)?#?\\d))\\b))`).test(raw);
 }
 
 // For a whole product page, where a copyright line or a related product can
@@ -227,6 +248,7 @@ function classifyByName(title) {
   if (/clash 100\b.*\b(?:v ?1|2019)\b/.test(value)) return "clash-100-v1";
   if (/\b(98l|100l|100 l|100ul|100 ul|100sl|100 sl|mp l|team|lite|x2|2 pack)\b/.test(value)) return null;
   if (/pure drive (?:107|110)\b/.test(value)) return null;
+  if (/pure (?:drive|strike) (?:super light|tour)\b/.test(value)) return null; // 255 g and 320 g frames
   if (/defyer 100\b/.test(value)) return "defyer-100-v1";
   if (/blade 100 pro\b.*\bv10\b|blade pro 100\b.*\bv10\b/.test(value)) return "blade-pro-100-v10";
   if (/blade 98 pro\b.*\bv10\b|blade pro 98\b.*\bv10\b/.test(value)) return "blade-pro-98-v10";

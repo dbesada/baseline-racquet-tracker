@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { classify, classifyPageText, classifyUsed, hasOlderModelCode, isAccessory, parseAmazonPrice, decodeHtmlAttribute, productJsonLd, jsonLdOffer } from "../app/lib/catalog-matching.js";
+import { classify, classifyPageText, classifyUsed, hasOlderModelCode, isAccessory, photoShowsOtherVersion, parseAmazonPrice, decodeHtmlAttribute, productJsonLd, jsonLdOffer } from "../app/lib/catalog-matching.js";
 import { gripSizesIn, pricesByGrip } from "../app/lib/grip-size.js";
 import { defaultTargets, modelNames } from "../app/lib/racquet-catalogue.js";
 import { listingPhoto, pickRetailerPhotos } from "../app/lib/retailer-photos.js";
@@ -777,20 +777,15 @@ async function fetchMatchpoint(store, origin, categoryUrl) {
         gripSizes: offerGripSizes(product.title, [variant?.title ?? ""]),
       })).filter(({ variant, gripSizes }) =>
         variant?.active !== false && variant?.stock?.available && gripSizes.length);
-      const prices = variants.map(({ variant }) => Number(variant.price?.price)).filter((price) => Number.isFinite(price) && price > 0);
-      if (!prices.length) continue;
-      const oldPrices = variants.map(({ variant }) => Number(variant.price?.price_old))
-        .filter((price) => Number.isFinite(price) && price > 0);
-      const price = Math.min(...prices);
-      const compareAtPrice = oldPrices.filter((oldPrice) => oldPrice > price).sort((a, b) => a - b)[0] ?? null;
-      if (modelKey === "other-sale" && !specialEditionName(product.title) && compareAtPrice === null) continue;
+      const prices = pricesByGrip(variants.map(({ variant, gripSizes }) => ({ price: Number(variant.price?.price), compareAtPrice: Number(variant.price?.price_old), gripSizes })), targetGripSize);
+      if (!prices) continue;
+      if (modelKey === "other-sale" && !specialEditionName(product.title) && prices.compareAtPrice === null) continue;
       offers.push({
         id: `${store}:${product.id ?? product.url}`,
         modelKey,
         store,
         title: product.title,
-        price,
-        compareAtPrice,
+        ...prices,
         url: new URL(product.url, `${origin}/`).href,
         gripSizes: [...new Set(variants.flatMap(({ gripSizes }) => gripSizes))],
       });
@@ -837,14 +832,10 @@ async function fetchWix(store, origin, categoryUrl) {
           }
         } catch { /* skip malformed hydration state */ }
       }
-      const prices = matchedItems.map(({ item }) => Number(item.price)).filter((price) => Number.isFinite(price) && price > 0);
-      if (!prices.length) continue;
-      const price = Math.min(...prices);
-      const compareAtPrice = matchedItems.map(({ item }) => Number(item.comparePrice))
-        .filter((candidate) => Number.isFinite(candidate) && candidate > price)
-        .sort((a, b) => a - b)[0] ?? null;
+      const prices = pricesByGrip(matchedItems.map(({ item, gripSizes }) => ({ price: Number(item.price), compareAtPrice: Number(item.comparePrice), gripSizes })), targetGripSize);
+      if (!prices) continue;
       offers.push({
-        id: `${store}:${page.url}`, modelKey, store, title, price, compareAtPrice, url: page.url,
+        id: `${store}:${page.url}`, modelKey, store, title, ...prices, url: page.url,
         gripSizes: [...new Set(matchedItems.flatMap(({ gripSizes }) => gripSizes))],
       });
     }
@@ -1628,16 +1619,17 @@ async function fetchStore([store, origin, url, kind]) {
       variant,
       gripSizes: offerGripSizes(product.title, [`${variant.option1 ?? ""} ${variant.title}`]),
       modelKey: classify(`${productName} ${variant.title ?? ""} ${variant.sku ?? ""}`) ?? (hasOlderModelCode(variant.sku) ? null : parentModelKey) ?? "other-sale",
-    })).filter(({ variant, gripSizes }) => variant.available && gripSizes.length);
+    })).filter(({ variant, gripSizes }) => variant.available && Number(variant.price) > 0 && gripSizes.length);
     const groups = new Map();
     for (const item of matchingVariants) groups.set(item.modelKey, [...(groups.get(item.modelKey) ?? []), item]);
-    return [...groups].flatMap(([modelKey, group]) => {
+    return [...groups].flatMap(([matchedKey, group]) => {
+      const photo = listingPhoto(product, group[0]?.variant, origin, Boolean(specialEditionName(productName)));
+      const modelKey = matchedKey !== "other-sale" && photoShowsOtherVersion(productName, matchedKey, photo) ? "other-sale" : matchedKey;
       const prices = pricesByGrip(group.map(({ variant, gripSizes }) => ({ price: Number(variant.price), compareAtPrice: Number(variant.compare_at_price), gripSizes })), targetGripSize);
       if (!prices) return [];
       const saleVariants = group.filter(({ variant }) => Number(variant.compare_at_price) > Number(variant.price));
       if (modelKey === "other-sale" && !specialEditionName(productName) && saleVariants.length === 0) return [];
       const variantLabel = group[0]?.variant.title?.split(" / ")[0];
-      const photo = listingPhoto(product, group[0]?.variant, origin, Boolean(specialEditionName(productName)));
       return [{
       id: `${store}:${product.handle}:${modelKey}`,
       modelKey,
@@ -1782,7 +1774,12 @@ const retailerResults = settled.map((result, index) => ({
 }));
 const failedRetailers = new Set(retailerResults.filter((result) => !result.ok).map((result) => result.store));
 const freshRetailOffers = freshOffers(settled.flatMap((result) => result.status === "fulfilled" ? result.value : []), checkedAt);
-const staleRetailOffers = staleFallback([...Object.values(previous.offers ?? {}), ...(previous.otherGripOffers ?? [])], failedRetailers, previous.checkedAt, checkedAt);
+// Saved offers are priced for the grip of that check; reprice them if the owner changed it.
+const previousRetailOffers = [...Object.values(previous.offers ?? {}), ...(previous.otherGripOffers ?? [])].map((offer) => {
+  const own = previous.gripSize !== targetGripSize && offer.gripPrices?.[targetGripSize];
+  return own ? { ...offer, price: own.price, compareAtPrice: own.compareAtPrice, gripPrices: { ...offer.gripPrices, [previous.gripSize]: { price: offer.price, compareAtPrice: offer.compareAtPrice ?? null } } } : offer;
+});
+const staleRetailOffers = staleFallback(previousRetailOffers, failedRetailers, previous.checkedAt, checkedAt);
 const collectedOffers = mergeFreshWithFallback(freshRetailOffers, staleRetailOffers);
 const activeStringFeeds = enabledNames ? stringFeeds.filter(([store]) => enabledNames.has(store)) : stringFeeds;
 const stringSettled = await settleInPool(activeStringFeeds, fetchStringStore, 5);

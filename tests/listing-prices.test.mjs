@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { classify } from "../app/lib/catalog-matching.js";
+import { classify, classifyUsed, photoShowsOtherVersion } from "../app/lib/catalog-matching.js";
 import { gripSizesIn, pricesByGrip } from "../app/lib/grip-size.js";
 import { dashboardForGrip } from "../app/lib/grip-view.js";
 import { historySummary } from "../app/lib/price-history.js";
@@ -32,18 +32,35 @@ test("a listing that names another generation or variant is not priced as the cu
     "Yonex VCORE 98 Tour (2023)", "Wilson Pro Staff 97 v15", "Wilson Shift 99 Pro V1", "Wilson RF 01 Future", "Babolat Pure Strike 16x19 (3rd Gen.)",
     "Dunlop CX 200 OS 2024", "Dunlop CX 200 18x20 2027", "Dunlop FX 500 Lite", "Tecnifibre TF-40 305 16M", "Babolat Pure Aero 98 (Gen 9) x 2 Matched Pair",
     "Babolat Pure Strike 98 16/19 (305g) 101406-323", "Tecnifibre TF40 (305g) 16x19 14TF430563",
+    // As the price check reads them, with the variant's grip after the title.
+    "Babolat Pure Strike 16x19 (3rd Gen.) 4 3/8", "Babolat Pure Strike Tour (3rd Gen.) 4 1/4", "Babolat Pure Strike 100 2019", "Babolat Pure Strike 18x20 (2020)",
+    "Yonex 22 EZONE 105", "Yonex EZONE 98+ (2022)", "Babolat Pure Drive+ (2021)", "Babolat Pure Drive Super Light (Gen 11)",
   ]) assert.equal(classify(title), null, title);
   for (const [title, modelKey] of [
     ["Yonex VCORE 100 Alpha SL Strung (8th Gen.)", "vcore-alpha"], ["Yonex EZONE 98 (8th Gen.) Blast Blue", "ezone-98"], ["Yonex EZONE 98 v8 Espresso Brown", "ezone-98"],
     ["Yonex EZONE 98 7th generation", "ezone-98-2022"], ["Babolat Pure Aero+ GEN 9 2026", "pure-aero-plus"], ["Babolat Pure Drive + gen 11", "pure-drive-plus"],
     ["Babolat Pure Drive Gen 11 + Backpack", "pure-drive-100"], ["Head Boom MP UL Alternate", "boom-mp-ul-2026"], ["Wilson Clash 100 V3.0", "clash-100"], ["Wilson Pro Staff X v.14", "pro-staff-x"],
+    ["Head Radical MP 2025 Unstrung (231015) 2 (4 1/4'')", "radical-mp-2025"], ["Babolat Pure Strike 98 16x19 4th Gen 4 3/8", "pure-strike-98"], ["Wilson Clash 100 v3 L2 (4 1/4)", "clash-100"],
   ]) assert.equal(classify(title), modelKey, title);
+  assert.equal(classifyUsed("Babolat Pure Drive Plus Grip 3"), "pure-drive-plus");
+  assert.equal(classifyUsed("Babolat Pure Aero + grip 4 3/8 gen 9"), "pure-aero-plus");
+});
+
+test("a store photo gives the version away when the title does not", () => {
+  const cdn = (name) => `https://cdn.shopify.com/s/files/1/${name}?v=1757706034&width=900`;
+  for (const [title, modelKey, photo] of [["Head Speed MP Unstrung", "speed-mp", "Head_SpeedMP_2024_Tennis_Racket_1.png"], ["Yonex VCORE 98", "vcore-98", "vcore982023_1024x1024_jpg.webp"], ["Yonex VCORE 100L", "vcore-100l", "07vc100l_in_1024x1024_jpg.webp"], ["VCORE ACE", "vcore-ace", "Vcore2023_6fa5fc84.jpg"]]) {
+    assert.equal(photoShowsOtherVersion(title, modelKey, cdn(photo)), true, photo);
+  }
+  for (const [title, modelKey, photo] of [["Head Speed MP Unstrung", "speed-mp", "Head_Speed_MP_2026_1.png"], ["Boom MP", "boom-mp", "Screenshot2025-11-14at1.28.32PM.png"], ["Head Speed MP 2026", "speed-mp", "Head_SpeedMP_2024.png"], ["Yonex VCORE 98", "vcore-98", "08VC98.webp"], ["Yonex VCORE 98", "vcore-98", "a1b2c3.jpg"]]) {
+    assert.equal(photoShowsOtherVersion(title, modelKey, cdn(photo)), false, `${title} ${photo}`);
+  }
+  assert.equal(photoShowsOtherVersion("Yonex VCORE 98", "vcore-98", undefined), false);
 });
 
 test("a 4 in grip is not read from the start of a longer size", () => {
   for (const [text, sizes] of [
     ["4 3/8", ["L3"]], ["L3 (4 3/8)", ["L3"]], ["4-3/8", ["L3"]], ["4⅜", ["L3"]], ["300g / 4 1/4 (L2)", ["L2"]], ["1 (4 1/8\") XS", ["L1"]], ["4 1/2", ["L4"]],
-    ["L4", ["L4"]], ["Grip 4", ["L4"]], ["Grip 4 3/8", ["L3"]], ["L0", ["L0"]], ["0 (4\") XXS", ["L0"]], ["4 inch", ["L0"]], ["4", ["L0"]], ["4 1/4 4 3/8", ["L2", "L3"]],
+    ["L4", ["L4"]], ["Grip 4", ["L4"]], ["Grip 4 3/8", ["L3"]], ["L0", ["L0"]], ["0 (4\") XXS", ["L0"]], ["4 inch", ["L0"]], ["4", ["L0"]], ["4 1/4 4 3/8", ["L2", "L3"]], ["4 (4 1/2\") L", ["L4"]], ["4 1/2 (4)", ["L4"]], ["2 (4 1/4'')", ["L2"]], ["0 (4\") XXS 4 (4 1/2\") L", ["L0", "L4"]],
     ["Default Title", []], ["G310", []], ["Pack of 4 balls", []],
   ]) assert.deepEqual(gripSizesIn(text), sizes, text);
 });
@@ -88,6 +105,8 @@ test("choosing a grip shows only prices and stores for that grip", () => {
   assert.equal(l2.offers[0].compareAtPrice, 260);
   assert.deepEqual(l2.saleOffers.map((entry) => [entry.id, entry.imageUrl]), [["f", "https://f.example/f.jpg"]]);
   assert.deepEqual(l2.gripsElsewhere, { "ezone-98": ["L3", "L4"], "clash-100": ["L1"] });
-  // Data published before this change has no offers for other grips.
-  assert.deepEqual(dashboardForGrip({ gripSize: "L2", offers: dashboard.offers, saleOffers: [] }).offers.map((entry) => entry.id), ["b"]);
+  assert.equal(dashboardForGrip({ ...dashboard, gripSize: "L2", specialOffers: [dashboard.offers[1]] }).specialOffers[0].currentPrice, 209);
+  // Data published before this change has unreliable grip lists: shown as it is.
+  const older = { gripSize: "L2", offers: dashboard.offers, saleOffers: [] };
+  assert.equal(dashboardForGrip(older), older);
 });

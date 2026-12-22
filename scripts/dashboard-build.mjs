@@ -110,6 +110,7 @@ export function mergeMonitorState(dashboard, state, now = Date.now()) {
     compareAtPrice: Number.isFinite(offer.compareAtPrice) ? offer.compareAtPrice : null,
     inStock: true,
     gripSizes: offer.gripSizes ?? [],
+    ...(offer.gripPrices ? { gripPrices: offer.gripPrices } : {}),
     specs: offer.specs ?? null,
     sourceState: offer.sourceState ?? "fresh",
     lastChecked: offer.lastChecked ?? state.checkedAt,

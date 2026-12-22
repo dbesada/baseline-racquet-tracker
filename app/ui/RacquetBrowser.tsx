@@ -130,7 +130,7 @@ export function RacquetBrowser({ catalogue, cards, modelFetch, onBrandChange, on
     {!loading && featuredModelKeys.length === 0 && <p className="catalogue-empty">{activeBrand !== "all" ? "No market racquets match those specs. Try clearing a filter." : "No racquets are available in this section right now."}</p>}
 
     {activeBrand !== "catalogue" && !nonRacquetViews.includes(activeBrand) && <SaleRack
-      key={activeBrand}
+      key={`${activeBrand}-${data?.gripSize}`}
       offers={saleOffers}
       loading={loading}
       gripSize={data?.gripSize ?? "L3"}
@@ -199,7 +199,7 @@ function ModelCard({ modelKey, index, featured, cards }: { modelKey: string; ind
   const release = data?.modelOptions.find((option) => option.key === modelKey);
   const preorderOffers = offers.filter((offer) => offer.currentPrice !== null && preorderTitle.test(offer.title));
   // A "pre-order" or "coming soon" label stops applying once a store has the racquet in stock.
-  const preorder = release?.releaseStatus === "preorder" && !inStock.some((offer) => !preorderTitle.test(offer.title));
+  const preorder = release?.releaseStatus === "preorder" && !data?.gripsElsewhere?.[modelKey]?.length && !inStock.some((offer) => !preorderTitle.test(offer.title));
   const releaseLabel = release?.releaseStatus === "preorder" && !preorder ? null : release?.releaseLabel;
   const available = uniqueRetailerOffers([...inStock, ...preorderOffers]);
   const best = available[0];
@@ -226,7 +226,7 @@ function ModelCard({ modelKey, index, featured, cards }: { modelKey: string; ind
       </div>
       <div className="price-row">
         <div><span className="price-label">{best?.sourceState === "stale" ? "LAST VERIFIED PRICE" : preorder ? "BEST PRE-ORDER PRICE" : "BEST IN-STOCK PRICE"}</span><strong className="price">{best?.currentPrice != null ? money.format(best.currentPrice) : "—"}</strong></div>
-        <div className="sparkbars" aria-label="Recent lowest price trend">
+        <div className="sparkbars" aria-label={`Recent lowest price trend (${data?.pricedGripSize ?? "L3"} grip)`} title={`Lowest price, last days (${data?.pricedGripSize ?? "L3"} grip)`}>
           {history.length ? history.map((row, i) => <i key={`${row.checkedAt}-${i}`} style={{ height: `${28 + ((max - row.price) / Math.max(max - min, 1)) * 42}%` }} />) : <span>No history yet</span>}
         </div>
       </div>

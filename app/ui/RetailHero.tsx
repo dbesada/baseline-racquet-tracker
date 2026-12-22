@@ -66,7 +66,7 @@ export function RetailHero({ data, loading, checking, error, notice, opportuniti
             {opportunities.map((choice) => <button key={choice.mode} className={selected?.mode === choice.mode ? "active" : ""} onClick={() => onOpportunityModeChange(choice.mode)}>{choice.label}</button>)}
           </div>
           {selected ? <>
-            <strong className="opportunity-model"><RacquetName modelKey={selected.offer.modelKey} name={data?.modelNames[selected.offer.modelKey] ?? selected.offer.title} onOpen={onOpenRacquet} /></strong>
+            <strong className="opportunity-model">{data?.modelNames[selected.offer.modelKey] ? <RacquetName modelKey={selected.offer.modelKey} name={data.modelNames[selected.offer.modelKey]} onOpen={onOpenRacquet} /> : selected.offer.title}</strong>
             <div className="opportunity-price">
               <strong>{money.format(selected.offer.currentPrice ?? 0)}</strong>
               <span>at {selected.offer.store}</span>
@@ -85,7 +85,7 @@ export function RetailHero({ data, loading, checking, error, notice, opportuniti
             </div>
             <div className="opportunity-actions">
               <a className="opportunity-link" href={outboundHref(selected.offer.id)} target="_blank" rel={outboundRel}>View deal <span aria-hidden="true">↗</span></a>
-              <button className="opportunity-compare" onClick={() => onShowRetailers(selected.offer.modelKey)}>All retailers</button>
+              {data?.modelNames[selected.offer.modelKey] && <button className="opportunity-compare" onClick={() => onShowRetailers(selected.offer.modelKey)}>All retailers</button>}
             </div>
           </> : <p className="opportunity-empty">{loading ? "Finding today’s best opportunity…" : "No verified in-stock opportunity yet."}</p>}
         </div>

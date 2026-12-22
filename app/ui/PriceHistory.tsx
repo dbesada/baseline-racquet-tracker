@@ -42,6 +42,7 @@ export function PriceHistory({ modelKey, currentPrice, followsGrip }: { modelKey
       <span>Low {money.format(Math.min(...lows))} · High {money.format(Math.max(...lows))}</span>
       <span>{shortDay(points.at(-1)!.day)}</span>
     </div>
-    {summary && <p>{summary.coversMonth ? "30-day low" : "Lowest so far"} {money.format(summary.low30)} on {shortDay(summary.low30Day)}{summary.aboveUsual ? `; usually about ${money.format(summary.median30)}` : ""}. Tracked since {shortDay(summary.since)}.{followsGrip ? ` These are ${followsGrip} prices.` : ""}</p>}
+    {summary && <p>{summary.coversMonth ? "30-day low" : "Lowest so far"} {money.format(summary.low30)} on {shortDay(summary.low30Day)}{summary.aboveUsual ? `; usually about ${money.format(summary.median30)}` : ""}. Tracked since {shortDay(summary.since)}.</p>}
+    {followsGrip && <p>These are {followsGrip} prices.</p>}
   </section>;
 }

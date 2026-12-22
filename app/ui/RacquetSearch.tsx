@@ -84,7 +84,7 @@ export function RacquetSearch({ data, specs, onOpenRacquet }: {
           <button type="button" className={index === active ? "active" : ""} onMouseEnter={() => setActive(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => pick(model.key)} data-analytics="search_pick" data-analytics-detail={model.key}>
             <span className="racquet-search-photo"><Image src={modelImage(model.key, spec?.imageUrl)} alt="" width={36} height={48} unoptimized /></span>
             <span className="racquet-search-name"><strong>{model.name}</strong><small>{[spec?.head, spec?.weight].filter(Boolean).join(" · ") || model.brand}</small></span>
-            <span className="racquet-search-price">{model.price != null ? <><small>from</small> {money.format(model.price)}</> : <small>No stock right now</small>}</span>
+            <span className="racquet-search-price">{model.price != null ? <><small>from</small> {money.format(model.price)}</> : <small>{data?.gripsElsewhere?.[model.key]?.length ? `Not in ${data.gripSize} right now` : "No stock right now"}</small>}</span>
           </button>
         </li>;
       }) : <li className="racquet-search-empty" role="option" aria-selected={false} aria-disabled="true">No racquet matches “{query.trim()}”. Try a shorter name, like “Speed” or “Clash”.</li>}

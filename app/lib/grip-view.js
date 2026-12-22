@@ -8,15 +8,16 @@ import { pickSaleOffers } from "./sale-rack.js";
 // Adds `gripsElsewhere`: for each racquet no store has in this grip, the grips
 // it can be bought in.
 export function dashboardForGrip(dashboard) {
+  // Data published before Dec 22, 2026 read "4 3/8" as L0 too: show it as it is.
+  if (!dashboard.pricedGripSize) return dashboard;
   const grip = dashboard.gripSize;
   const everyGrip = [...dashboard.offers, ...(dashboard.otherGripOffers ?? [])];
-  const isPricedGrip = grip === (dashboard.pricedGripSize ?? "L3");
-  const offers = isPricedGrip ? dashboard.offers : everyGrip
-    .filter((offer) => offer.gripSizes.includes(grip))
-    .map((offer) => {
-      const own = offer.gripPrices?.[grip];
-      return own ? { ...offer, currentPrice: own.price, compareAtPrice: own.compareAtPrice, previousPrice: null } : offer;
-    });
+  const isPricedGrip = grip === dashboard.pricedGripSize;
+  const forGrip = (offer) => {
+    const own = offer.gripPrices?.[grip];
+    return own ? { ...offer, currentPrice: own.price, compareAtPrice: own.compareAtPrice, previousPrice: null } : offer;
+  };
+  const offers = isPricedGrip ? dashboard.offers : everyGrip.filter((offer) => offer.gripSizes.includes(grip)).map(forGrip);
   const stocked = new Set(offers.map((offer) => offer.modelKey));
   const elsewhere = new Map();
   for (const offer of everyGrip) {
@@ -27,6 +28,8 @@ export function dashboardForGrip(dashboard) {
   return {
     ...dashboard,
     offers,
+    // The special editions page lists every grip on purpose, so only prices change.
+    ...(dashboard.specialOffers ? { specialOffers: dashboard.specialOffers.map(forGrip) } : {}),
     saleOffers: isPricedGrip ? dashboard.saleOffers : pickSaleOffers(offers),
     gripsElsewhere: Object.fromEntries([...elsewhere].map(([modelKey, sizes]) => [modelKey, [...sizes].sort()])),
   };

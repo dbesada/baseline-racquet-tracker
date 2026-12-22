@@ -24,7 +24,7 @@ export function findOffer(state, offerId) {
 // The offer plus what the click report needs to know about it.
 export function findListedOffer(state, offerId) {
   if (!state || typeof state !== "object" || typeof offerId !== "string" || !offerId) return null;
-  const racquet = Object.values(state.offers ?? {}).find((offer) => offer?.id === offerId);
+  const racquet = [...Object.values(state.offers ?? {}), ...(state.otherGripOffers ?? [])].find((offer) => offer?.id === offerId);
   if (racquet) return { offer: racquet, ...clickDetails(racquet, racquet.modelKey === "other-sale" ? "sale" : "racquet") };
   for (const list of offerLists) {
     const offer = Array.isArray(state[list]) ? state[list].find((candidate) => candidate?.id === offerId) : null;
