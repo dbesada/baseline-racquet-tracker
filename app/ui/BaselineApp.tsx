@@ -23,6 +23,7 @@ import { AnalyticsPanel } from "./AnalyticsPanel";
 import { BallMarket, useBallMarket } from "./BallMarket";
 import { ShoeMarket, useShoeMarket } from "./ShoeMarket";
 import { dashboardForGrip } from "../lib/grip-view";
+import { stalePriceCount } from "../lib/source-health-text";
 import { catalogueMetrics as computeCatalogueMetrics, coachModels as computeCoachModels, marketplaceHealth as computeMarketplaceHealth, opportunityChoices as computeOpportunityChoices, resolveRacquetSpecs } from "./dashboard-insights";
 import { RacquetGuide, StringGuide } from "./EquipmentGuides";
 import { RacquetSearch } from "./RacquetSearch";
@@ -47,12 +48,37 @@ const browseHeadings: Partial<Record<BrandViewKey, { eyebrow: string; title: str
   "string-guide": { eyebrow: "LEARN · STRINGS", title: "What to put in the frame." },
 };
 
-// Less-used sections sit behind "More"; both guides sit under "Learn".
+// Less-used sections sit behind one menu, named for its largest section so
+// visitors can tell shoes are covered; both guides sit under "Learn".
 const moreSections: Array<{ key: BrandViewKey; label: string }> = [
   { key: "special", label: "Special editions" }, { key: "balls", label: "Balls" }, { key: "shoes", label: "Shoes" }, { key: "accessories", label: "Accessories" },
 ];
 const startHereKey = "baseline-start-here";
+// The coach button keeps its label near the top of the page (px scrolled), and
+// for the first few seconds of a visit (ms); after that only the round button stays.
+const coachCompactAfter = 320;
+const coachLabelTime = 8000;
 const visitKey = "baseline-visit-counted";
+
+// Back and Forward inside this page only change the part of the address after "#".
+// The framework (vinext) answers every such move by fetching the page again; on this
+// static site that request fails and the whole page reloads, losing the visitor's
+// filters and place. A move within the page needs no fetch, so it is skipped. If the
+// framework's entry point is ever renamed this does nothing, and Back reloads as before.
+type FrameworkNavigate = (href: string, redirectDepth?: number, kind?: string, ...rest: unknown[]) => Promise<unknown>;
+let backStaysInPage = false;
+function keepBackWithinPage() {
+  if (backStaysInPage) return;
+  const host = window as typeof window & { __VINEXT_RSC_NAVIGATE__?: FrameworkNavigate };
+  const navigate = host.__VINEXT_RSC_NAVIGATE__;
+  if (typeof navigate !== "function") return;
+  backStaysInPage = true;
+  const page = window.location.pathname + window.location.search;
+  host.__VINEXT_RSC_NAVIGATE__ = (href, redirectDepth, kind, ...rest) => {
+    const target = new URL(href, window.location.href);
+    return kind === "traverse" && target.pathname + target.search === page ? Promise.resolve() : navigate(href, redirectDepth, kind, ...rest);
+  };
+}
 
 // The referring site's name ("google.com"), or "direct" for none or this site.
 function referringSite(referrer: string, ownHost: string) {
@@ -109,6 +135,8 @@ export function BaselineApp() {
   const [coachOpen, setCoachOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [showStartHere, setShowStartHere] = useState(false);
+  // After a moment, or past the top of the page, the coach button shrinks to its round ball so it stops covering prices.
+  const [coachCompact, setCoachCompact] = useState(false);
 
   const resolvedRacquetSpecs = useMemo(() => resolveRacquetSpecs(data), [data]);
   const catalogueMetrics = useMemo(() => computeCatalogueMetrics(data), [data]);
@@ -261,6 +289,16 @@ export function BaselineApp() {
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [retailerModelKey]);
 
+  useEffect(() => {
+    let labelTimedOut = false;
+    const update = () => setCoachCompact(labelTimedOut || window.scrollY > coachCompactAfter);
+    // A reloaded page can start part-way down.
+    const frame = window.requestAnimationFrame(update);
+    const timer = window.setTimeout(() => { labelTimedOut = true; update(); }, coachLabelTime);
+    window.addEventListener("scroll", update, { passive: true });
+    return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); window.removeEventListener("scroll", update); };
+  }, []);
+
   // Each racquet has a shareable link (#racquet-<model key>) that opens its
   // specs. The address follows the open pop-up so it can be copied or shared.
   const modelNames = data?.modelNames;
@@ -274,15 +312,41 @@ export function BaselineApp() {
     return () => window.removeEventListener("hashchange", openFromLink);
   }, [modelNames]);
 
+  // Opening a racquet from the page adds one step to the browser's history, so
+  // Back (or the phone's back swipe) closes the pop-up instead of leaving Baseline.
   const linkedRacquet = useRef<string | null>(null);
+  // "open": the step this page added shows the open racquet. "spare": that racquet was
+  // closed with the X, so the step stays and the next racquet reuses it instead of adding another.
+  const historyStep = useRef<"none" | "open" | "spare">("none");
   useEffect(() => {
     if (retailerModelKey) {
-      if (window.location.hash !== racquetHash(retailerModelKey)) window.history.replaceState(null, "", racquetHash(retailerModelKey));
+      if (window.location.hash !== racquetHash(retailerModelKey)) {
+        keepBackWithinPage();
+        if (linkedRacquet.current || historyStep.current === "spare") window.history.replaceState(null, "", racquetHash(retailerModelKey));
+        else window.history.pushState(null, "", racquetHash(retailerModelKey));
+        if (!linkedRacquet.current) historyStep.current = "open";
+      }
     } else if (linkedRacquet.current && racquetKeyFromHash(window.location.hash)) {
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      if (historyStep.current === "open") historyStep.current = "spare";
     }
     linkedRacquet.current = retailerModelKey;
   }, [retailerModelKey]);
+
+  useEffect(() => {
+    keepBackWithinPage();
+    const onBackOrForward = () => {
+      // Forward onto a racquet's step: the hashchange listener above opens it.
+      if (racquetKeyFromHash(window.location.hash)) { historyStep.current = "open"; return; }
+      // Back from an open racquet: the address no longer names one, so close it.
+      historyStep.current = "none";
+      if (!linkedRacquet.current) return;
+      setImagePreviewKey(null);
+      setRetailerModelKey(null);
+    };
+    window.addEventListener("popstate", onBackOrForward);
+    return () => window.removeEventListener("popstate", onBackOrForward);
+  }, []);
 
   const installBaseline = async () => {
     if (!installPrompt) return;
@@ -566,6 +630,13 @@ export function BaselineApp() {
     catalogue.resetPaging();
     document.getElementById("browse-market")?.scrollIntoView({ behavior: "smooth" });
   };
+  // The phone's bottom bar. Coming from the Used market, the retail sections are
+  // not on the page until it has redrawn, so the scroll waits for the next frame.
+  const goToRetail = (view: BrandViewKey | null, anchor: string) => {
+    setActiveMarket("retail");
+    if (view) setActiveBrand(view);
+    window.requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" }));
+  };
   const hideStartHere = () => {
     setShowStartHere(false);
     try { localStorage.setItem(startHereKey, "hidden"); } catch { /* hiding for this visit is enough */ }
@@ -576,6 +647,14 @@ export function BaselineApp() {
   const learnActive = activeBrand === "guide" || activeBrand === "string-guide";
   const racquetBrandActive = activeBrand === "catalogue" || brandList.includes(activeBrand as Exclude<BrandKey, "all">);
   const affiliateLinksOn = hasAffiliateLinks(data);
+  // The status line warns about earlier prices only where the section on screen shows some.
+  const sectionOffers = activeBrand === "strings" ? data?.stringOffers
+    : activeBrand === "balls" ? data?.ballOffers
+    : activeBrand === "shoes" ? data?.shoeOffers
+    : activeBrand === "accessories" ? data?.accessoryOffers
+    : activeBrand === "special" ? data?.specialOffers ?? data?.offers
+    : learnActive ? []
+    : data?.offers;
 
   return (
     <main>
@@ -649,10 +728,10 @@ export function BaselineApp() {
         <div className="browse-navigation">
           <nav className="brand-nav" aria-label="Browse equipment categories">
             <button className={activeBrand === "all" ? "active" : ""} aria-pressed={activeBrand === "all"} onClick={() => setActiveBrand("all")}>My watchlist</button>
-            <button className={racquetBrandActive ? "active" : ""} aria-pressed={racquetBrandActive} onClick={() => { setActiveBrand("catalogue"); catalogue.resetPaging(); }}>Racquets</button>
+            <button className={racquetBrandActive ? "active" : ""} aria-pressed={racquetBrandActive} onClick={() => { if (!racquetBrandActive) setActiveBrand("catalogue"); catalogue.resetPaging(); }}>Racquets</button>
             <button className={activeBrand === "strings" ? "active" : ""} aria-pressed={activeBrand === "strings"} onClick={() => { setActiveBrand("strings"); stringMarket.resetPaging(); }}>Strings</button>
             <button className={learnActive ? "active" : ""} aria-pressed={learnActive} onClick={() => { if (!learnActive) setActiveBrand("guide"); }}>Learn</button>
-            <button className={`brand-nav-more ${moreActive ? "active" : ""}`} aria-expanded={moreOpen || moreActive} aria-controls="brand-nav-more" onClick={() => setMoreOpen((open) => !open)}>More <span aria-hidden="true">{moreOpen || moreActive ? "▴" : "▾"}</span></button>
+            <button className={`brand-nav-more ${moreActive ? "active" : ""}`} aria-expanded={moreOpen || moreActive} aria-controls="brand-nav-more" onClick={() => setMoreOpen((open) => !open)}>Shoes &amp; more <span aria-hidden="true">{moreOpen || moreActive ? "▴" : "▾"}</span></button>
           </nav>
           {(moreOpen || moreActive) && <nav className="brand-subnav" id="brand-nav-more" aria-label="More equipment">
             {moreSections.map((section) => <button key={section.key} className={activeBrand === section.key ? "active" : ""} aria-pressed={activeBrand === section.key} onClick={() => {
@@ -667,7 +746,7 @@ export function BaselineApp() {
             <button className={activeBrand === "string-guide" ? "active" : ""} aria-pressed={activeBrand === "string-guide"} onClick={() => setActiveBrand("string-guide")}>String guide</button>
           </nav>}
         </div>
-        <SourceHealth data={data} />
+        <SourceHealth data={data} staleHere={stalePriceCount(sectionOffers)} />
         <div className="section-heading">
           <div>
             <p className="eyebrow">{browseHeadings[activeBrand]?.eyebrow ?? `${activeBrand.toUpperCase()} RACQUETS`}</p>
@@ -715,9 +794,9 @@ export function BaselineApp() {
       />}
 
       <nav className="mobile-dock" aria-label="Quick navigation">
-        <button onClick={() => { setActiveMarket("retail"); setActiveBrand("all"); document.getElementById("top")?.scrollIntoView({ behavior: "smooth" }); }}><span aria-hidden="true">⌂</span>Home</button>
-        <button onClick={() => { setActiveMarket("retail"); setActiveBrand("catalogue"); document.getElementById("browse-market")?.scrollIntoView({ behavior: "smooth" }); }}><span aria-hidden="true">⌕</span>Racquets</button>
-        <button onClick={() => changeMarket("used")}><span aria-hidden="true">♲</span>Used</button>
+        <button aria-current={activeMarket === "retail" && activeBrand === "all" ? "page" : undefined} onClick={() => goToRetail("all", "top")}><span aria-hidden="true">⌂</span>Home</button>
+        <button aria-current={activeMarket === "retail" && racquetBrandActive ? "page" : undefined} onClick={() => goToRetail(racquetBrandActive ? null : "catalogue", "browse-market")}><span aria-hidden="true">⌕</span>Racquets</button>
+        <button aria-current={activeMarket === "used" ? "page" : undefined} onClick={() => changeMarket("used")}><span aria-hidden="true">♲</span>Used</button>
         <button disabled={compareKeys.length < 2} onClick={() => setComparisonOpen(true)}><span aria-hidden="true">⇄</span>Compare{compareKeys.length ? ` (${compareKeys.length})` : ""}</button>
       </nav>
 
@@ -767,6 +846,7 @@ export function BaselineApp() {
         strings={coachStrings}
         gripLabel={gripLabel(data?.gripSize ?? "L3")}
         raised={activeMarket === "retail" && compareKeys.length > 0}
+        compact={coachCompact}
         open={coachOpen}
         onOpenChange={(open) => (open ? openCoach() : setCoachOpen(false))}
         onCompare={compareCoachPicks}

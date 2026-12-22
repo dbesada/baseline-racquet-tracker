@@ -3,6 +3,7 @@
 
 import type { Offer, StringOffer, AccessoryOffer, BallOffer, Dashboard, GripSize, BrandKey, BrandViewKey, HeadSizeFilter, WeightFilter, PatternFilter, CatalogueSort, CatalogueMetric, StringType, StringFormat, AccessoryCategory, BallType, ShoeCourt, ShoeGender, ShoeOffer, PublicPreferences, RacquetSpec, SpecValidation, UsedMarketplace, SpecialEditionGroup } from "./baseline-types";
 import { gripSizesIn } from "../lib/grip-size";
+import { changedTargets } from "../lib/own-targets";
 
 export const publicPreferencesKey = "baseline-public-preferences-v1";
 
@@ -33,11 +34,20 @@ export function applyPublicPreferences(dashboard: Dashboard): Dashboard {
     modelOrder,
     targets: { ...dashboard.targets, ...(preferences.targets ?? {}) },
     usedTargets: { ...dashboard.usedTargets, ...(preferences.usedTargets ?? {}) },
+    publishedTargets: dashboard.targets,
+    publishedUsedTargets: dashboard.usedTargets,
   };
 }
 
+// Only the targets the visitor changed are saved. Saving the whole table froze
+// every published target in the browser, and made them all look like the visitor's own.
 export function publicPreferencesFromDashboard(dashboard: Dashboard): PublicPreferences {
-  return { gripSize: dashboard.gripSize, modelOrder: dashboard.modelOrder, targets: dashboard.targets, usedTargets: dashboard.usedTargets };
+  return {
+    gripSize: dashboard.gripSize,
+    modelOrder: dashboard.modelOrder,
+    targets: changedTargets(dashboard.targets, dashboard.publishedTargets),
+    usedTargets: changedTargets(dashboard.usedTargets, dashboard.publishedUsedTargets),
+  };
 }
 
 export const accents: Record<string, string> = {

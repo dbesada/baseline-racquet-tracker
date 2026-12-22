@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useMemo, useState } from "react";
+import { matchesNameSearch } from "../lib/name-search";
 import type { ShoeCourt, ShoeGender, ShoeGroup, ShoeOffer, ShoeSort } from "./baseline-types";
 import { compareShoeSizes, freshnessRank, money, outboundHref, outboundRel, relativeTime, shoeCourtOrder, shoeFamilyKey, shoeGenderOrder, shoePageSize, shoeSizeKey } from "./baseline-catalogue";
 
@@ -26,6 +28,9 @@ export function shoeColourway(title: string) {
     ?? "";
 }
 
+// The page opens with the lowest prices first, as a price comparison should.
+const defaultShoeSort: ShoeSort = "price-asc";
+
 function readSavedSize() {
   if (typeof window === "undefined") return "all";
   try { return localStorage.getItem(shoeSizeKey) || "all"; } catch { return "all"; }
@@ -38,7 +43,8 @@ export function useShoeMarket(shoeOffers: ShoeOffer[] | undefined) {
   const [courtFilter, setCourtFilter] = useState<"all" | ShoeCourt>("all");
   const [brandFilter, setBrandFilter] = useState("all");
   const [sizeFilter, setSizeFilterState] = useState(readSavedSize);
-  const [sort, setSort] = useState<ShoeSort>("featured");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<ShoeSort>(defaultShoeSort);
   const [visibleCount, setVisibleCount] = useState(shoePageSize);
 
   const setSizeFilter = (size: string) => {
@@ -73,7 +79,9 @@ export function useShoeMarket(shoeOffers: ShoeOffer[] | undefined) {
   const filteredGroups = useMemo(() => {
     const matches = allGroups.filter((group) => (genderFilter === "all" || group.gender === genderFilter)
       && (courtFilter === "all" || group.court === courtFilter)
-      && (brandFilter === "all" || group.brand === brandFilter));
+      && (brandFilter === "all" || group.brand === brandFilter)
+      // Listing titles carry the colourway, so "resolution white" finds it too.
+      && matchesNameSearch(search, group.brand, group.title, ...group.offers.map((offer) => offer.title)));
     const best = (group: ShoeGroup) => shoePriceFor(group.bestOffer, sizeFilter);
     return [...matches].sort((a, b) => {
       if (sort === "price-asc") return (best(a)?.price ?? Infinity) - (best(b)?.price ?? Infinity);
@@ -89,7 +97,7 @@ export function useShoeMarket(shoeOffers: ShoeOffer[] | undefined) {
         || a.brand.localeCompare(b.brand, "en-CA", { sensitivity: "base" })
         || a.title.localeCompare(b.title, "en-CA", { sensitivity: "base" });
     });
-  }, [allGroups, brandFilter, courtFilter, genderFilter, sizeFilter, sort]);
+  }, [allGroups, brandFilter, courtFilter, genderFilter, search, sizeFilter, sort]);
   const visibleGroups = filteredGroups.slice(0, visibleCount);
   const stats = useMemo(() => ({
     products: filteredGroups.length,
@@ -97,16 +105,32 @@ export function useShoeMarket(shoeOffers: ShoeOffer[] | undefined) {
     retailers: new Set(filteredGroups.flatMap((group) => group.offers.map((offer) => offer.store))).size,
     brands: new Set(filteredGroups.map((group) => group.brand)).size,
   }), [filteredGroups]);
-  const filtered = genderFilter !== "all" || courtFilter !== "all" || brandFilter !== "all" || sort !== "featured";
+  const filtered = genderFilter !== "all" || courtFilter !== "all" || brandFilter !== "all" || search !== "" || sort !== defaultShoeSort;
+  const clearFilters = () => {
+    setGenderFilter("all");
+    setCourtFilter("all");
+    setBrandFilter("all");
+    setSearch("");
+    setSort(defaultShoeSort);
+    setVisibleCount(shoePageSize);
+  };
 
   return {
-    genderFilter, setGenderFilter, courtFilter, setCourtFilter, brandFilter, setBrandFilter, sizeFilter, setSizeFilter, sort, setSort, setVisibleCount,
-    availableSizes, availableBrands, filteredGroups, visibleGroups, stats, filtered,
+    genderFilter, setGenderFilter, courtFilter, setCourtFilter, brandFilter, setBrandFilter, sizeFilter, setSizeFilter, search, setSearch, sort, setSort, setVisibleCount,
+    availableSizes, availableBrands, filteredGroups, visibleGroups, stats, filtered, clearFilters,
     resetPaging: () => setVisibleCount(shoePageSize),
   };
 }
 
 export type ShoeMarketState = ReturnType<typeof useShoeMarket>;
+
+// The store's photo of the shoe. The drawn tile stands in when a listing has
+// no photo, or the photo does not load.
+function ShoeTile({ imageUrl }: { imageUrl?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!imageUrl || failed) return <div className="accessory-mark shoe-mark" aria-hidden="true"><span>▲</span><i /></div>;
+  return <div className="shoe-photo"><Image src={imageUrl} alt="" width={84} height={84} unoptimized onError={() => setFailed(true)} /></div>;
+}
 
 export function ShoeMarket({ market, loading }: { market: ShoeMarketState; loading: boolean }) {
   const { stats, filteredGroups, visibleGroups, resetPaging, sizeFilter } = market;
@@ -120,6 +144,7 @@ export function ShoeMarket({ market, loading }: { market: ShoeMarketState; loadi
       </div>
       <div className="accessory-controls" aria-label="Filter tennis shoes">
         <div className="catalogue-control-copy"><span className="settings-label">FILTER TENNIS SHOES</span><strong>{filteredGroups.length} results</strong></div>
+        <label className="market-search"><span>Search</span><input type="search" value={market.search} placeholder="Gel-Resolution, Barricade, Vapor…" onChange={(event) => { market.setSearch(event.target.value); resetPaging(); }} /></label>
         <label><span>Fit</span><select id="shoe-gender" value={market.genderFilter} onChange={(event) => { market.setGenderFilter(event.target.value as "all" | ShoeGender); resetPaging(); }}>
           <option value="all">All fits</option>{shoeGenderOrder.map((gender) => <option value={gender} key={gender}>{gender === "Not listed" ? "Fit not listed" : gender}</option>)}
         </select></label>
@@ -128,25 +153,27 @@ export function ShoeMarket({ market, loading }: { market: ShoeMarketState; loadi
           {sizeFilter !== "all" && !market.availableSizes.includes(sizeFilter) && <option value={sizeFilter}>{sizeFilter}</option>}
         </select></label>
         <label><span>Court</span><select id="shoe-court" value={market.courtFilter} onChange={(event) => { market.setCourtFilter(event.target.value as "all" | ShoeCourt); resetPaging(); }}>
-          <option value="all">All courts</option>{shoeCourtOrder.map((court) => <option value={court} key={court}>{court === "Not listed" ? "Court type not listed" : court}</option>)}
+          <option value="all">All courts</option>{shoeCourtOrder.map((court) => <option value={court} key={court}>{court === "Not listed" ? "Not listed" : court}</option>)}
         </select></label>
         <label><span>Brand</span><select id="shoe-brand" value={market.brandFilter} onChange={(event) => { market.setBrandFilter(event.target.value); resetPaging(); }}>
           <option value="all">All brands</option>{market.availableBrands.map((brand) => <option value={brand} key={brand}>{brand}</option>)}
         </select></label>
-        <label><span>Sort</span><select id="shoe-sort" value={market.sort} onChange={(event) => market.setSort(event.target.value as ShoeSort)}>
-          <option value="featured">Fit &amp; brand</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="discount">Biggest savings</option>
+        <label><span>Sort</span><select id="shoe-sort" value={market.sort} onChange={(event) => { market.setSort(event.target.value as ShoeSort); resetPaging(); }}>
+          <option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="discount">Biggest savings</option><option value="featured">Fit &amp; brand</option>
         </select></label>
-        {market.filtered && <button className="clear-catalogue" onClick={() => { market.setGenderFilter("all"); market.setCourtFilter("all"); market.setBrandFilter("all"); market.setSort("featured"); resetPaging(); }}>Clear</button>}
+        {market.filtered && <button className="clear-catalogue" onClick={market.clearFilters}>Clear</button>}
       </div>
       <div className="accessory-grid shoe-grid">
         {visibleGroups.map((group) => {
           const offer = group.bestOffer;
           const priced = shoePriceFor(offer, sizeFilter);
           const discounted = priced?.compareAtPrice != null && priced.compareAtPrice > (priced.price ?? 0);
+          // The best-priced listing's photo, or another store's photo of the same shoe.
+          const photo = offer.imageUrl ?? group.offers.find((entry) => entry.imageUrl)?.imageUrl;
           return (
             <article className={`accessory-card shoe-card ${offer.sourceState === "stale" ? "stale-offer-card" : ""}`} key={group.key}>
               <div className="accessory-card-top"><span className="accessory-brand">{group.brand}</span><span className="accessory-category-pill">{group.court === "Not listed" ? group.gender : `${group.gender} · ${group.court}`}</span></div>
-              <div className="accessory-card-identity"><div className="accessory-mark shoe-mark" aria-hidden="true"><span>▲</span><i /></div><div><h4>{group.title}</h4><span className="accessory-detail">{(() => {
+              <div className={`accessory-card-identity ${photo ? "has-photo" : ""}`}><ShoeTile imageUrl={photo} key={photo ?? "none"} /><div><h4>{group.title}</h4><span className="accessory-detail">{(() => {
                 const stores = new Set(group.offers.map((entry) => entry.store)).size;
                 const where = `${stores} ${stores === 1 ? "store" : "stores"}`;
                 return sizeFilter === "all" ? `${group.offers.length} ${group.offers.length === 1 ? "listing" : "listings"} at ${where}` : `Size ${sizeFilter} in stock at ${where}`;
@@ -164,7 +191,7 @@ export function ShoeMarket({ market, loading }: { market: ShoeMarketState; loadi
         })}
       </div>
       {visibleGroups.length < filteredGroups.length && <button className="catalogue-more" onClick={() => market.setVisibleCount((count) => count + shoePageSize)}>Show more tennis shoes <span>{visibleGroups.length} of {filteredGroups.length} shown</span></button>}
-      {!loading && !filteredGroups.length && <div className="special-market-empty"><strong>{sizeFilter === "all" ? "No in-stock tennis shoes match those filters." : `No tennis shoes in size ${sizeFilter} match those filters right now.`}</strong><span>Try another fit, court type or size; Baseline refreshes shoe catalogues every three hours.</span></div>}
+      {!loading && !filteredGroups.length && <div className="special-market-empty"><strong>{market.search.trim() ? `No in-stock tennis shoes match “${market.search.trim()}”${sizeFilter === "all" ? "" : ` in size ${sizeFilter}`}.` : sizeFilter === "all" ? "No in-stock tennis shoes match those filters." : `No tennis shoes in size ${sizeFilter} match those filters right now.`}</strong><span>{market.search.trim() ? "Check the spelling or try fewer words; " : "Try another fit, court type or size; "}Baseline refreshes shoe catalogues every three hours.</span></div>}
     </section>
   );
 }

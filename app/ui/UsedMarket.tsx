@@ -100,7 +100,7 @@ export function UsedMarket({ board, data, loading, checking, marketplaces, specs
       <div className="used-summary-strip" aria-label="Used market summary">
         <div><span>Live listings</span><strong>{data?.usedOffers.length ?? 0}</strong><small>exact model + grip</small></div>
         <div><span>Fresh today</span><strong>{board.freshCount}</strong><small>checked in the past 24h</small></div>
-        <div><span>At your target</span><strong>{board.targetHitCount}</strong><small>watched frames</small></div>
+        <div><span>{data?.publicPreview ? "At or under target" : "At your target"}</span><strong>{board.targetHitCount}</strong><small>watched frames</small></div>
         <div><span>Last refresh</span><strong>{relativeTime(data?.lastCheck?.checkedAt)}</strong><small>automatic every 3 hours</small></div>
       </div>
 

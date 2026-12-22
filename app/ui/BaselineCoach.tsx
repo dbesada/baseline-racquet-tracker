@@ -60,6 +60,8 @@ type BaselineCoachProps = {
   strings: CoachString[];
   gripLabel: string;
   raised?: boolean;
+  /** Show only the round button, without its label (the visitor has scrolled into the listings). */
+  compact?: boolean;
   onCompare: (modelKeys: string[]) => void;
   /** The parent owns whether the coach is open, so other buttons can open it too. */
   open: boolean;
@@ -167,7 +169,7 @@ function questionsFor(answers: CoachAnswers): Question[] {
   return answers.focus === "complete" ? [...common, formatQuestion, ...racquetQuestions] : [...common, ...racquetQuestions];
 }
 
-export function BaselineCoach({ models, strings, gripLabel, raised = false, onCompare, open, onOpenChange, onComplete, affiliateLinksOn = false }: BaselineCoachProps) {
+export function BaselineCoach({ models, strings, gripLabel, raised = false, compact = false, onCompare, open, onOpenChange, onComplete, affiliateLinksOn = false }: BaselineCoachProps) {
   const setOpen = onOpenChange;
   const [started, setStarted] = useState(false);
   const [completed, setCompleted] = useState(false);
@@ -243,7 +245,7 @@ export function BaselineCoach({ models, strings, gripLabel, raised = false, onCo
 
   return (
     <>
-      <button className={`coach-launch ${raised ? "raised" : ""}`} onClick={() => setOpen(true)} aria-label="Open Baseline Coach">
+      <button className={`coach-launch ${raised ? "raised" : ""} ${compact ? "compact" : ""}`} onClick={() => setOpen(true)} aria-label="Open Baseline Coach">
         <span className="coach-launch-ball" aria-hidden="true">B</span>
         <span className="coach-launch-label"><b>Need help choosing?</b><small>Ask Baseline Coach</small></span>
         <span className="coach-launch-short" aria-hidden="true">Help me choose</span>

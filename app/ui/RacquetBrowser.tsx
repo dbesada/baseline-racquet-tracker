@@ -5,6 +5,8 @@ import type { BrandViewKey, CatalogueMetric, CatalogueSort, Dashboard, GripSize,
 import { accents, alphabeticalBrandList, cataloguePageSize, featuredByBrand, gripOptions, matchesCatalogueFilters, maxCompareFrames, modelBrand, money, outboundHref, outboundRel, preorderTitle, relativeTime, sortCatalogueKeys, specNumber, uniqueRetailerOffers, validationPresentation } from "./baseline-catalogue";
 import { CardSpecs, PatternBadge, PlayerFit, PlayRatings, RacquetImage, RacquetName } from "./racquet-visuals";
 import { SaleRack } from "./SaleRack";
+import { isOwnTarget } from "../lib/own-targets";
+import { trendBarHeights, trendSummary } from "../lib/price-trend";
 import { TermHelp } from "./TermTip";
 
 // Cards fade in one after another. Only the first few of each page wait their
@@ -216,9 +218,15 @@ function ModelCard({ modelKey, index, featured, cards }: { modelKey: string; ind
   const best = available[0];
   const target = data?.targets[modelKey] ?? 0;
   const belowTarget = Boolean(best && best.currentPrice !== null && best.currentPrice <= target);
+  // The last eight recorded daily lows, oldest first.
   const history = (data?.history ?? []).filter((row) => row.modelKey === modelKey).slice(0, 8).reverse();
-  const max = Math.max(...history.map((row) => row.price), 1);
-  const min = Math.min(...history.map((row) => row.price), max);
+  const trendPrices = history.map((row) => row.price);
+  const trendHeights = trendBarHeights(trendPrices);
+  const trendText = trendSummary(trendPrices, money.format, data?.pricedGripSize ?? "L3");
+  // In the public beta a target is Baseline's suggestion until the visitor changes it.
+  const targetLabel = !data?.publicPreview ? "Target price" : isOwnTarget(data.targets, data.publishedTargets, modelKey) ? "Your target" : "Suggested target";
+  // "Watching" is for the visitor's watchlist only; other racquets show no filler label.
+  const statusLabel = belowTarget ? "Target hit" : releaseLabel ?? (data?.modelOrder.includes(modelKey) ? "Watching" : null);
   const selected = compareKeys.includes(modelKey);
   const compareFull = compareKeys.length >= maxCompareFrames && !selected;
   const validation = validationPresentation(data?.specValidation?.[modelKey]);
@@ -228,21 +236,21 @@ function ModelCard({ modelKey, index, featured, cards }: { modelKey: string; ind
         <span className="model-number">{featured ? "FEATURED" : String(index + 1).padStart(2, "0")}</span>
         <div className="card-controls">
           <button className={`compare-toggle ${selected ? "selected" : ""}`} disabled={compareFull} onClick={() => cards.onToggleCompare(modelKey)}>{selected ? "✓ Compare" : "+ Compare"}</button>
-          <span className={`deal-pill ${belowTarget ? "hit" : preorder ? "preorder" : release?.releaseStatus === "new" ? "new-release" : ""}`}>{belowTarget ? "Target hit" : releaseLabel ?? "Watching"}</span>
+          {statusLabel && <span className={`deal-pill ${belowTarget ? "hit" : preorder ? "preorder" : release?.releaseStatus === "new" ? "new-release" : ""}`}>{statusLabel}</span>}
         </div>
       </div>
       <div className="model-identity">
-        <div><span className="brand-kicker">{modelBrand(modelKey)}</span><h3><RacquetName modelKey={modelKey} name={data?.modelNames[modelKey] ?? modelKey} onOpen={cards.onOpenRacquet} /></h3>{spec && <CardSpecs spec={spec} />}<PatternBadge pattern={spec?.pattern} /><PlayerFit spec={spec} /><PlayRatings spec={spec} />{cards.refreshingModels.has(modelKey) && <span className="model-refresh-state" role="status"><i />Refreshing specs &amp; photo…</span>}{activeBrand === "catalogue" && <span className="card-spec-source"><span>Specs: {spec?.source ?? "Catalogue fallback"}</span><i className={`spec-validation ${validation.tone}`}>{validation.label}</i></span>}</div>
+        <div><span className="brand-kicker">{modelBrand(modelKey)}</span><h3><RacquetName modelKey={modelKey} name={data?.modelNames[modelKey] ?? modelKey} onOpen={cards.onOpenRacquet} /></h3>{spec && <CardSpecs spec={spec} />}<PatternBadge pattern={spec?.pattern} /><PlayerFit spec={spec} /><PlayRatings spec={spec} />{cards.refreshingModels.has(modelKey) && <span className="model-refresh-state" role="status"><i />Refreshing specs &amp; photo…</span>}{activeBrand === "catalogue" && <span className="card-spec-source">{validation.tone !== "consensus" && <span>Specs: {spec?.source ?? "Catalogue fallback"}</span>}<i className={`spec-validation ${validation.tone}`}>{validation.label}</i></span>}</div>
         <RacquetImage modelKey={modelKey} spec={spec} className="model-thumbnail" width={122} height={158} alt={`${data?.modelNames[modelKey] ?? modelKey} racquet`} sizes="122px" onPreview={cards.onOpenRacquet} action="details" />
       </div>
       <div className="price-row">
         <div><span className="price-label">{best?.sourceState === "stale" ? "LAST VERIFIED PRICE" : preorder ? "BEST PRE-ORDER PRICE" : "BEST IN-STOCK PRICE"}</span><strong className="price">{best?.currentPrice != null ? money.format(best.currentPrice) : "—"}</strong></div>
-        <div className="sparkbars" aria-label={`Recent lowest price trend (${data?.pricedGripSize ?? "L3"} grip)`} title={`Lowest price, last days (${data?.pricedGripSize ?? "L3"} grip)`}>
-          {history.length ? history.map((row, i) => <i key={`${row.checkedAt}-${i}`} style={{ height: `${28 + ((max - row.price) / Math.max(max - min, 1)) * 42}%` }} />) : <span>No history yet</span>}
+        <div className="sparkbars" role="img" aria-label={trendText} title={trendText}>
+          {history.length ? history.map((row, i) => <i key={`${row.checkedAt}-${i}`} style={{ height: `${trendHeights[i]}%` }} />) : <span>No history yet</span>}
         </div>
       </div>
       <div className="target-row">
-        <span>Target price <TermHelp term={data?.publicPreview === false ? "target-admin" : "target-public"} label="What is a target price?" /></span>
+        <span>{targetLabel} <TermHelp term={data?.publicPreview === false ? "target-admin" : "target-public"} label="What is a target price?" /></span>
         {targetEditor.editingKey === modelKey ? (
           <form onSubmit={(event) => { event.preventDefault(); targetEditor.save(modelKey); }}>
             <label><span>$</span><input autoFocus inputMode="decimal" value={targetEditor.draft} onChange={(event) => targetEditor.setDraft(event.target.value)} aria-label="Target price in Canadian dollars" /></label>

@@ -23,8 +23,9 @@ export const glossary = {
     more: "Between two sizes? Choose the smaller one. An overgrip can add a little thickness later, but a handle can’t be made thinner. Baseline only shows prices for the grip you pick.",
   },
   "target-public": {
-    title: "Your target price",
-    text: "The price you’d be happy to pay. When the best price drops to it or below, the card shows “Target hit”. It’s saved on this device only.",
+    title: "Target price",
+    text: "Every racquet starts with a target suggested by Baseline. Change it to the price you’d be happy to pay. When the best price is at or below the target, the card shows “Target hit”.",
+    more: "A target you set is saved on this device only.",
   },
   "target-admin": {
     title: "Your target price",

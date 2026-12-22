@@ -10,6 +10,7 @@ import { racquetHash } from "./racquet-link";
 import { PriceAlertControl } from "./PriceAlertControl";
 import { PriceHistory } from "./PriceHistory";
 import { racquetPagePath, racquetSlugs } from "../lib/racquet-slug";
+import { isOwnTarget } from "../lib/own-targets";
 import { LaunchSimulator } from "./LaunchSimulator";
 import { playRatings, stringPattern } from "./play-ratings";
 import { PatternBadge, PlayerFit, PlayRatings, RacquetImage } from "./racquet-visuals";
@@ -139,7 +140,7 @@ export function RetailerDialog({ modelKey, data, offers, alertPrice, spec, tab, 
         </> : <>
         <div className="retailer-modal-summary">
           <div><span>Best price</span><strong>{offers[0]?.currentPrice != null ? money.format(offers[0].currentPrice) : "—"}</strong></div>
-          <div><span>Your target</span><strong>{money.format(target)}</strong></div>
+          <div><span>{isOwnTarget(data?.targets, data?.publishedTargets, modelKey) ? "Your target" : "Suggested target"}</span><strong>{money.format(target)}</strong></div>
           <div><span>Price spread</span><strong>{offers.length > 1 ? money.format((offers.at(-1)?.currentPrice ?? 0) - (offers[0]?.currentPrice ?? 0)) : "—"}</strong></div>
         </div>
         <PriceHistory modelKey={modelKey} currentPrice={otherGrip ? null : offers[0]?.currentPrice ?? null} followsGrip={otherGrip} />

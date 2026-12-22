@@ -12,6 +12,7 @@ test("a listing photo prefers the matched variant's photo and asks Shopify for a
   assert.equal(listingPhoto(product, { featured_image: null }, origin), "https://cdn.shopify.com/s/files/1/0001/products/blade.jpg?v=1&width=900");
   assert.equal(listingPhoto({ images: [{ src: "//atrsports.com/cdn/shop/files/blade.png" }] }, null, origin), "https://atrsports.com/cdn/shop/files/blade.png?width=900");
   assert.equal(listingPhoto({ images: [{ src: "https://images.example.ca/blade.jpg" }] }, null, origin), "https://images.example.ca/blade.jpg", "other hosts are left as they are");
+  assert.equal(listingPhoto(product, null, origin, false, 240), "https://cdn.shopify.com/s/files/1/0001/products/blade.jpg?v=1&width=240", "a card tile asks for a smaller copy");
 });
 
 test("special editions, missing photos and non-https photos are skipped", () => {

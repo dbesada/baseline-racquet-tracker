@@ -173,6 +173,8 @@ export function mergeMonitorState(dashboard, state, now = Date.now()) {
     gender: offer.gender ?? "Not listed",
     court: offer.court ?? "Not listed",
     sizes: Array.isArray(offer.sizes) ? offer.sizes : [],
+    // The store's product photo: only ever an https address from its catalogue.
+    ...(typeof offer.imageUrl === "string" && offer.imageUrl.startsWith("https://") ? { imageUrl: offer.imageUrl } : {}),
     sourceState: offer.sourceState ?? "fresh",
     lastChecked: offer.lastChecked ?? state.checkedAt,
   }));

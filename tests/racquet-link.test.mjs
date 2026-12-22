@@ -20,5 +20,14 @@ test("the page opens a racquet from its link, keeps the address in step, and off
   assert.match(app, /if \(modelKey && modelNames\?\.\[modelKey\]\) \{ setRacquetTab\("specs"\); setRacquetAlertOpen\(false\); setRetailerModelKey\(modelKey\); \}/, "only known racquets open");
   assert.match(app, /window\.history\.replaceState\(null, "", racquetHash\(retailerModelKey\)\)/);
   assert.match(app, /else if \(linkedRacquet\.current && racquetKeyFromHash\(window\.location\.hash\)\)/, "closing clears only a racquet link the page set");
+  // Back closes a racquet opened from the page: the page adds one history step for it.
+  assert.match(app, /if \(linkedRacquet\.current \|\| historyStep\.current === "spare"\) window\.history\.replaceState\(null, "", racquetHash\(retailerModelKey\)\);\s*else window\.history\.pushState\(null, "", racquetHash\(retailerModelKey\)\);/, "another racquet, or one opened after closing with the X, adds no second step");
+  assert.match(app, /window\.history\.replaceState\(null, "", window\.location\.pathname \+ window\.location\.search\);\s*if \(historyStep\.current === "open"\) historyStep\.current = "spare";/, "closing with the X never moves through history");
+  assert.doesNotMatch(app, /history\.back\(\)/, "the page never goes back by itself: with the framework that would reload it");
+  assert.match(app, /historyStep\.current = "none";\s*if \(!linkedRacquet\.current\) return;\s*setImagePreviewKey\(null\);\s*setRetailerModelKey\(null\);/);
+  assert.match(app, /window\.addEventListener\("popstate", onBackOrForward\)/);
+  // The framework fetches the page again on every Back (a reload on the static site): a move within the page skips that.
+  assert.match(app, /return kind === "traverse" && target\.pathname \+ target\.search === page \? Promise\.resolve\(\) : navigate\(href, redirectDepth, kind, \.\.\.rest\);/);
+  assert.match(app, /if \(typeof navigate !== "function"\) return;/, "nothing is replaced when the framework has no such entry point");
   assert.match(dialogs, /<CopyRacquetLink modelKey=\{modelKey\} \/>/);
 });

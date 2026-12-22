@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { catalogueDashboard, mergeMonitorState } from "../scripts/dashboard-build.mjs";
 import { listKinds, offerLists } from "../scripts/outbound-rules.mjs";
+import { listingPhoto } from "../app/lib/retailer-photos.js";
 
 const monitorSource = () => readFile(new URL("../scripts/check-prices.mjs", import.meta.url), "utf8");
 
@@ -85,6 +86,7 @@ test("builds listings from store data: fit priority, wide models, court type and
   const helpers = monitor.slice(start, monitor.indexOf("\nasync function fetchStore", start));
   const products = [
     { title: "Yonex Power Cushion Sonicage 3 Men's Tennis All Court Shoe", handle: "sonicage-3-m", vendor: "Yonex", product_type: "Men's Tennis Shoes", tags: "Men's Tennis Shoes Clay Courts, Women's Tennis Shoes", options: [{ name: "Size" }],
+      images: [{ src: "https://cdn.shopify.com/s/files/1/0001/files/sonicage-3.jpg?v=7" }, { src: "https://cdn.shopify.com/s/files/1/0001/files/sonicage-3-sole.jpg?v=7" }],
       variants: [{ id: 1, option1: "8.0 Men's / 9.5 Women's", price: "189.99", available: true }, { id: 2, option1: "9.0 Men's / 10.5 Women's", price: "189.99", available: false }] },
     { title: "Asics Men's Gel-Resolution X - 2E Width - Greige/Soft Oat", handle: "gel-res-x-2e", vendor: "ASICS", product_type: "M Shoe", tags: "clay-court", options: [{ name: "Colour" }, { name: "Size" }],
       variants: [{ id: 3, option1: "Greige", option2: "10", price: "219.99", compare_at_price: "239.99", available: true }] },
@@ -95,7 +97,7 @@ test("builds listings from store data: fit priority, wide models, court type and
     { title: "New Balance 996 v6 Wide Junior Tennis Shoe (Clementine)", handle: "nb-996-jr-wide", vendor: "New Balance", product_type: "Shoes", tags: "", options: [{ name: "Size" }],
       variants: [{ id: 7, option1: "11", price: "99.99", available: true }] },
   ];
-  const { fetchShoeStore } = Function("fetchShopifyCatalogs", `${helpers}\nreturn { fetchShoeStore };`)(async () => products);
+  const { fetchShoeStore } = Function("fetchShopifyCatalogs", "listingPhoto", `${helpers}\nreturn { fetchShoeStore };`)(async () => products, listingPhoto);
   const offers = await fetchShoeStore(["Store", "https://store.example", "https://store.example/collections/tennis-womens-footwear/products.json"]);
   assert.equal(offers.length, 4, "a shoe with no size in stock is left out");
   const [sonicage, resolution, junior, juniorWide] = offers;
@@ -108,6 +110,8 @@ test("builds listings from store data: fit priority, wide models, court type and
   assert.deepEqual(resolution.sizes, [{ size: "10 Wide", price: 219.99, compareAtPrice: 239.99 }], "every size of a 2E model is wide");
   assert.equal(resolution.brand, "Asics");
   assert.equal(resolution.id, "shoe:Store:gel-res-x-2e");
+  assert.equal(sonicage.imageUrl, "https://cdn.shopify.com/s/files/1/0001/files/sonicage-3.jpg?v=7&width=240", "the store's first product photo, asked for at card size");
+  assert.equal("imageUrl" in resolution, false, "a listing without a photo carries no photo field");
 });
 
 test("uses multiple Canadian tennis-shoe catalogues", async () => {
@@ -139,6 +143,19 @@ test("shoes reach the dashboard and go through the /go/ redirect", () => {
   assert.equal(dashboard.shoeOffers.length, 1);
   assert.deepEqual(dashboard.shoeOffers[0].sizes, [{ size: "9", price: 159.99, compareAtPrice: 199.99 }]);
   assert.equal(dashboard.shoeOffers[0].currentPrice, 159.99);
+  assert.equal("imageUrl" in dashboard.shoeOffers[0], false);
+  const photo = "https://cdn.shopify.com/s/files/1/0001/files/gel-res.jpg?width=240";
+  const withPhotos = mergeMonitorState(catalogueDashboard(true), {
+    checkedAt: "2026-12-22T12:00:00.000Z",
+    shoeOffers: [
+      { id: "shoe:Store:a", store: "Store", title: "A", url: "https://store.example/products/a", price: 100, sizes: [{ size: "9", price: 100, compareAtPrice: null }], imageUrl: photo },
+      { id: "shoe:Store:b", store: "Store", title: "B", url: "https://store.example/products/b", price: 100, sizes: [{ size: "9", price: 100, compareAtPrice: null }], imageUrl: "http://store.example/b.jpg" },
+      { id: "shoe:Store:c", store: "Store", title: "C", url: "https://store.example/products/c", price: 100, sizes: [{ size: "9", price: 100, compareAtPrice: null }], imageUrl: 42 },
+    ],
+  });
+  assert.equal(withPhotos.shoeOffers[0].imageUrl, photo, "the shoe's photo reaches the page");
+  assert.equal("imageUrl" in withPhotos.shoeOffers[1], false, "only https photos are published");
+  assert.equal("imageUrl" in withPhotos.shoeOffers[2], false);
   assert.ok(offerLists.includes("shoeOffers"));
   assert.equal(listKinds.shoeOffers, "shoe");
 });

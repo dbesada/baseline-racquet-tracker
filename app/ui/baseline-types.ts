@@ -90,6 +90,9 @@ export type Dashboard = {
   usedOffers: Offer[];
   targets: Record<string, number>;
   usedTargets: Record<string, number>;
+  /** Public beta, set in the browser: the targets as published, before the visitor's own were applied. */
+  publishedTargets?: Record<string, number>;
+  publishedUsedTargets?: Record<string, number>;
   lastCheck: null | { checkedAt: string; storesChecked: number; offersFound: number; failures: number };
   dropsLast24Hours: number;
   history: Array<{ modelKey: string; price: number; checkedAt: string }>;
@@ -140,6 +143,8 @@ export type StringFormat = "Reel" | "Set" | "Half set" | "Single package";
 
 export type StringFormatFilter = "all" | StringFormat;
 
+export type StringSort = "featured" | "price-asc" | "price-desc" | "discount";
+
 export type AccessoryCategory = "Replacement grips" | "Overgrips" | "Grommets & bumpers" | "Dampeners" | "Racquet bags" | "Customization" | "Racquet care";
 
 export type AccessoryCategoryFilter = "all" | AccessoryCategory;
@@ -169,6 +174,8 @@ export type ShoeOffer = {
   gender: ShoeGender;
   court: ShoeCourt;
   sizes: ShoeSize[];
+  /** The store's own product photo, when its catalogue has one. */
+  imageUrl?: string;
   lastChecked: string;
   sourceState?: "fresh" | "stale";
 };

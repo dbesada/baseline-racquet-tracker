@@ -170,14 +170,15 @@ test("ships the finished Baseline tracker and its price API", async () => {
   assert.match(styles, /\.pattern-open/);
   assert.match(styles, /\.pattern-dense/);
   assert.match(ui, /VERY OPEN/);
-  assert.match(ui, /Some stores still updating/);
+  assert.match(ui, /sourceHealthLine\(/, "the status line's wording comes from app/lib/source-health-text.js");
   assert.match(ui, /baseline-public-preferences-v1/);
   assert.match(ui, /Public beta/);
   assert.match(ui, /They are saved only in this browser/);
   assert.match(route, /baseline-beta[.]besada[.]net/);
   assert.match(route, /This action is available in the protected Baseline admin app/);
   assert.match(ui, /LAST VERIFIED PRICE/);
-  assert.match(ui, /<SourceHealth data=\{data\} \/>/);
+  assert.match(ui, /<SourceHealth data=\{data\} staleHere=\{stalePriceCount\(sectionOffers\)\} \/>/);
+  assert.match(ui, /<SourceHealth data=\{data\} \/>/, "the Used market shows the plain status line");
   assert.match(styles, /\.source-health/);
   assert.match(monitor, /resilientFetch/);
   assert.match(monitor, /settleInPool/);
