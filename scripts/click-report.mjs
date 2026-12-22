@@ -17,6 +17,17 @@ export function weekStart(time, timeZone = "America/Toronto") {
   return new Date(day - sinceMonday * dayMs).toISOString().slice(0, 10);
 }
 
+// Leaves out every minute with more clicks than visitors could make: a crawler
+// following each buy link in turn, with a browser's name. The busiest minute
+// of real clicks had 9; the crawls had 88 to 631.
+export function withoutBursts(rows, limit = 30) {
+  const minute = (row) => String(row?.ts ?? "").slice(0, 16);
+  const perMinute = new Map();
+  for (const row of rows) perMinute.set(minute(row), (perMinute.get(minute(row)) ?? 0) + 1);
+  const clicks = rows.filter((row) => perMinute.get(minute(row)) <= limit);
+  return { clicks, left: rows.length - clicks.length };
+}
+
 export function weeklyRetailerClicks(rows, { weeks = 8, top = 15, timeZone = "America/Toronto", now = Date.now() } = {}) {
   const latest = Date.parse(`${weekStart(now, timeZone)}T00:00:00Z`);
   const weekKeys = Array.from({ length: weeks }, (_, index) => new Date(latest - index * 7 * dayMs).toISOString().slice(0, 10));

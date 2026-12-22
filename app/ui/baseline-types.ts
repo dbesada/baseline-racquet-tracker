@@ -208,6 +208,8 @@ export type AnalyticsSummary = {
   };
   operations: { freshOffers: number; liveSources: number; totalSources: number; quietStores?: QuietStore[]; dropsLast24Hours: number; lastChecked: string | null };
   retailerWeeks?: RetailerWeeks;
+  /** Clicks left out of the report because a program made them. */
+  automatedClicks?: number;
 };
 
 /** A store that gives (almost) no listings now; lastGoodAt is null when it never did. */

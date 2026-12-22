@@ -147,7 +147,7 @@ export function AnalyticsPanel({ analytics, loading, days, onDaysChange, onClose
             <div><span className="settings-label">TERMS PEOPLE TAP TO UNDERSTAND</span><CountList rows={beginner.terms.map((row) => ({ label: termLabel(row.term), count: row.count }))} empty="No explanations opened yet." /></div>
           </section>
 
-          <section className="analytics-section"><div><span className="settings-label">RACQUET PAGES VIEWED (FROM SEARCH ENGINES AND LINKS)</span><CountList rows={(beginner.racquetPages ?? []).map((row) => ({ label: row.name, count: row.count }))} empty="No racquet pages viewed yet." /></div></section>
+          <section className="analytics-section"><div><span className="settings-label">RACQUET PAGES VIEWED (FROM SEARCH ENGINES AND LINKS)</span><CountList rows={(beginner.racquetPages ?? []).map((row) => ({ label: row.name, count: row.count }))} empty="No racquet pages viewed yet." /><p>Counted from Dec 23, 2026. Earlier views were nearly all crawlers.</p></div></section>
 
           <section className="analytics-section"><div><span className="settings-label">PICKED FROM SEARCH</span><CountList rows={beginner.searchPicks.map((row) => ({ label: row.name, count: row.count }))} empty="No racquets picked from search yet." /></div></section>
 
@@ -158,7 +158,7 @@ export function AnalyticsPanel({ analytics, loading, days, onDaysChange, onClose
 
           {analytics.operations.quietStores && <QuietStores stores={analytics.operations.quietStores} />}
           {analytics.retailerWeeks && <RetailerWeeksTable report={analytics.retailerWeeks} />}
-          <p className="analytics-note">Analytics began {new Date(analytics.startedAt).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" })}. A visit is one browser tab session; counts are totals, not unique people. Buy clicks come from the /go/ click log, so they include every buy button on the site; from Oct 13, 2026 they count public visitors only (not the admin site or crawlers).</p>
+          <p className="analytics-note">Analytics began {new Date(analytics.startedAt).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" })}. A visit is one browser tab session; counts are totals, not unique people. Buy clicks come from the /go/ click log, so they include every buy button on the site; from Oct 13, 2026 they count public visitors only (not the admin site or crawlers).{analytics.automatedClicks ? ` ${analytics.automatedClicks.toLocaleString("en-CA")} earlier clicks are left out: a program made them, more than 30 in one minute.` : ""}</p>
         </> : <p className="analytics-loading">No analytics snapshot is available yet.</p>}
       </section>
     </div>

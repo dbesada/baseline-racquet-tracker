@@ -59,11 +59,39 @@ test("buy links redirect only to stored URLs and count visitors, not crawlers", 
   assert.equal((await worker.fetch(new Request("https://b/go/ATR%3A1?to=https://evil.example"), env(db), ctx)).status, 404);
 });
 
+test("only people on the public site are counted: not the admin site, hosting networks or scripts using a browser's name", async () => {
+  const chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1";
+  const counted = async ({ host = "baseline-beta.besada.net", agent = chrome, network = "Sympatico HSE", browserHeaders = true }) => {
+    const db = fakeDb({ offers: { "ATR:1": { url: "https://atr.example/p", store: "ATR", kind: "racquet", model: "blade-v9" } } });
+    const results = [];
+    for (const path of ["/go/ATR%3A1", "/api/analytics?event=page_view"]) {
+      const request = new Request(`https://${host}${path}`, { headers: { "user-agent": agent, ...(browserHeaders ? { "sec-fetch-mode": "navigate" } : {}) } });
+      Object.defineProperty(request, "cf", { value: network ? { asOrganization: network } : undefined });
+      const before = db.writes.length;
+      const response = await worker.fetch(request, env(db, { ADMIN_HOST: "baseline.besada.net" }), ctx);
+      assert.equal(response.status, path.startsWith("/go/") ? 302 : 204, "everyone is still served");
+      results.push(db.writes.length > before);
+    }
+    assert.equal(results[0], results[1], "clicks and events follow the same rule");
+    return results[0];
+  };
+  assert.equal(await counted({}), true);
+  assert.equal(await counted({ agent: iphone, network: "Cogeco Connexion Inc.", browserHeaders: false }), true, "older Safari sends no such header");
+  for (const network of ["Cloudflare, Inc.", "Akamai International B.V.", "Google Fiber Inc.", "Bell Canada", undefined]) assert.equal(await counted({ network }), true, String(network));
+  for (const network of ["Google LLC", "Google Cloud", "Amazon.com, Inc.", "Microsoft Corporation", "Meta Platforms Ireland Limited", "OVH SAS", "Hetzner Online GmbH"]) assert.equal(await counted({ network }), false, network);
+  assert.equal(await counted({ host: "baseline.besada.net" }), false);
+  assert.equal(await counted({ browserHeaders: false }), false);
+  assert.equal(await counted({ agent: "node" }), false);
+});
+
 test("analytics accepts known events only, and alert sign-ups are checked", async () => {
   const db = fakeDb({ prices: { "blade-v9": { price: 260 } } });
-  await worker.fetch(new Request("https://b/api/analytics?event=made_up"), env(db), ctx);
-  assert.equal(db.writes.length, 0);
+  const headers = { "user-agent": "Mozilla/5.0 (iPhone)" };
+  await worker.fetch(new Request("https://b/api/analytics?event=made_up", { headers }), env(db), ctx);
   await worker.fetch(new Request("https://b/api/analytics?event=visit&detail=google.com"), env(db), ctx);
+  assert.equal(db.writes.length, 0);
+  await worker.fetch(new Request("https://b/api/analytics?event=visit&detail=google.com", { headers }), env(db), ctx);
   assert.equal(db.writes.length, 2);
   const subscription = { endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" } };
   const post = (path, body) => worker.fetch(new Request(`https://b${path}`, { method: "POST", body: JSON.stringify(body) }), env(db), ctx);

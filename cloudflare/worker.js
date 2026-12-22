@@ -21,10 +21,10 @@
 // Bindings (cloudflare/wrangler.jsonc): ASSETS, DATA (KV), DB (D1), PUSH_PUBLIC_KEY.
 
 import { acceptEvent, reportDays, summarizeAnalytics } from "../scripts/analytics.mjs";
-import { weeklyRetailerClicks } from "../scripts/click-report.mjs";
+import { weeklyRetailerClicks, withoutBursts } from "../scripts/click-report.mjs";
 import { applySettingsChange } from "../scripts/settings-change.mjs";
 import { isAccessAdmin } from "./access.js";
-import { looksAutomated, notFoundPage, offerIdFromPath } from "../scripts/outbound-rules.mjs";
+import { isVisitor, notFoundPage, offerIdFromPath } from "../scripts/outbound-rules.mjs";
 import { validSubscription } from "../scripts/push-subscription.mjs";
 
 const json = (status, payload) => new Response(JSON.stringify(payload), {
@@ -110,11 +110,12 @@ async function handleAdminTracker(request, env) {
 async function handleAdminAnalytics(request, env) {
   const days = reportDays(new URL(request.url).searchParams.get("days"));
   const since = new Date(Date.now() - 2 * days * 24 * 60 * 60 * 1000);
-  const [{ results: rows = [] }, { results: clicks = [] }, operations] = await Promise.all([
+  const [{ results: rows = [] }, { results: allClicks = [] }, operations] = await Promise.all([
     env.DB.prepare("SELECT day, event, detail, count FROM analytics WHERE day >= ?1").bind(since.toISOString().slice(0, 10)).all(),
-    env.DB.prepare("SELECT ts, retailer, network, kind, model FROM clicks WHERE ts >= ?1").bind(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString()).all(),
+    env.DB.prepare("SELECT ts, retailer, network, kind, model FROM clicks WHERE ts >= ?1").bind(new Date(Date.now() - Math.max(60, 2 * days) * 24 * 60 * 60 * 1000).toISOString()).all(),
     env.DATA.get("operations.json", { type: "json" }),
   ]);
+  const { clicks, left: automatedClicks } = withoutBursts(allClicks);
   const analytics = { version: 2, startedAt: rows.reduce((first, row) => (row.day < first ? row.day : first), new Date().toISOString().slice(0, 10)), days: {} };
   for (const row of rows) {
     const bucket = analytics.days[row.day] ??= { events: {}, details: {} };
@@ -123,7 +124,7 @@ async function handleAdminAnalytics(request, env) {
     else ((bucket.breakdown ??= {})[row.event] ??= {})[row.detail] = row.count;
   }
   const report = summarizeAnalytics(analytics, { clicks, dashboard: operations ?? {}, days });
-  return json(200, { ...report, retailerWeeks: weeklyRetailerClicks(clicks) });
+  return json(200, { ...report, automatedClicks, retailerWeeks: weeklyRetailerClicks(clicks) });
 }
 
 async function handleTracker(request, env) {
@@ -137,7 +138,7 @@ async function handleTracker(request, env) {
 
 async function handleAnalytics(request, env) {
   const url = new URL(request.url);
-  const accepted = acceptEvent(url.searchParams.get("event") ?? "", url.searchParams.get("detail") ?? "");
+  const accepted = isVisitor(request, env.ADMIN_HOST) && acceptEvent(url.searchParams.get("event") ?? "", url.searchParams.get("detail") ?? "");
   if (accepted) {
     const day = new Date().toISOString().slice(0, 10);
     const statements = [env.DB.prepare("INSERT INTO analytics (day, event, detail, count) VALUES (?1, ?2, '', 1) ON CONFLICT (day, event, detail) DO UPDATE SET count = count + 1").bind(day, accepted.event)];
@@ -170,7 +171,7 @@ async function handleRacquetPages(request, env, ctx) {
   const page = slug ? await env.DB.prepare("SELECT model_key, html FROM racquet_pages WHERE slug = ?1").bind(slug).first() : null;
   if (!page) return new Response(notFoundPage, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex" } });
   // Count real visitors per racquet page (not crawlers), like other analytics.
-  if (request.method === "GET" && !looksAutomated(request.headers.get("user-agent"))) {
+  if (request.method === "GET" && isVisitor(request, env.ADMIN_HOST)) {
     const accepted = acceptEvent("racquet_page", page.model_key);
     if (accepted) {
       const day = new Date().toISOString().slice(0, 10);
@@ -200,7 +201,7 @@ async function handleOutbound(request, env, ctx) {
   if (!offer) {
     return new Response(request.method === "HEAD" ? null : notFoundPage, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
   }
-  if (request.method === "GET" && !looksAutomated(request.headers.get("user-agent"))) {
+  if (request.method === "GET" && isVisitor(request, env.ADMIN_HOST)) {
     ctx.waitUntil(env.DB.prepare("INSERT INTO clicks (ts, offer_id, retailer, market, network, kind, model) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
       .bind(new Date().toISOString(), offerId, offer.store ?? "Unknown", env.MARKET ?? "CA", offer.network ?? null, offer.kind ?? null, offer.model ?? null).run());
   }
