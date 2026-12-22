@@ -69,28 +69,37 @@ dashboard.history = [...history.keys()].flatMap((modelKey) => historyFor(modelKe
 
 const sql = (value) => value === null || value === undefined ? "NULL" : typeof value === "number" ? String(value) : `'${String(value).replace(/'/g, "''")}'`;
 const seenAt = Date.now();
-const rows = [];
+// By id: a listing can be in two lists (a racquet that is also a special
+// edition), and writing both would change its row back and forth every time.
+const links = new Map();
 const add = (offer, kind) => {
   const destination = offerDestination(offer);
   if (typeof offer?.id !== "string" || !destination) return;
   const link = affiliate(offer, destination);
   const { model } = clickDetails(offer, kind);
-  rows.push(`(${[offer.id, link.url, offer.store ?? "Unknown", link.network, kind, model, seenAt].map(sql).join(", ")})`);
+  links.set(offer.id, `(${[offer.id, link.url, offer.store ?? "Unknown", link.network, kind, model, seenAt].map(sql).join(", ")})`);
 };
 for (const offer of Object.values(state.offers ?? {})) add(offer, offer?.modelKey === "other-sale" ? "sale" : "racquet");
 for (const list of offerLists) for (const offer of Array.isArray(state[list]) ? state[list] : []) add(offer, listKinds[list]);
+const rows = [...links.values()];
 
+// D1's free plan allows 100,000 written rows a day for the whole Cloudflare
+// account, shared with the owner's other databases. So a link already stored is
+// rewritten only when it changed, or once a day to show it is still listed.
+const day = 24 * 60 * 60 * 1000;
 const statements = [];
 // D1 limits statement size, so insert in batches.
 for (let index = 0; index < rows.length; index += 200) {
-  statements.push(`INSERT INTO offers (id, url, store, network, kind, model, seen_at) VALUES ${rows.slice(index, index + 200).join(", ")} ON CONFLICT (id) DO UPDATE SET url = excluded.url, store = excluded.store, network = excluded.network, kind = excluded.kind, model = excluded.model, seen_at = excluded.seen_at;`);
+  statements.push(`INSERT INTO offers (id, url, store, network, kind, model, seen_at) VALUES ${rows.slice(index, index + 200).join(", ")} ON CONFLICT (id) DO UPDATE SET url = excluded.url, store = excluded.store, network = excluded.network, kind = excluded.kind, model = excluded.model, seen_at = excluded.seen_at WHERE offers.url IS NOT excluded.url OR offers.store IS NOT excluded.store OR offers.network IS NOT excluded.network OR offers.kind IS NOT excluded.kind OR offers.model IS NOT excluded.model OR offers.seen_at < ${seenAt - day};`);
 }
-// Links on pages loaded earlier keep working for a week, as on the NAS.
-statements.push(`DELETE FROM offers WHERE seen_at < ${seenAt - 7 * 24 * 60 * 60 * 1000};`);
-statements.push("DELETE FROM model_prices;");
-const prices = [...bestPrices(state)].map(([modelKey, best]) => `(${[modelKey, best.price, best.store].map(sql).join(", ")})`);
+// Links on pages loaded earlier keep working for a week, as on the NAS. seen_at
+// can be a day behind, hence 8 days.
+statements.push(`DELETE FROM offers WHERE seen_at < ${seenAt - 8 * day};`);
+const lowest = [...bestPrices(state)];
+statements.push(lowest.length ? `DELETE FROM model_prices WHERE model_key NOT IN (${lowest.map(([modelKey]) => sql(modelKey)).join(", ")});` : "DELETE FROM model_prices;");
+const prices = lowest.map(([modelKey, best]) => `(${[modelKey, best.price, best.store].map(sql).join(", ")})`);
 for (let index = 0; index < prices.length; index += 200) {
-  statements.push(`INSERT INTO model_prices (model_key, price, store) VALUES ${prices.slice(index, index + 200).join(", ")};`);
+  statements.push(`INSERT INTO model_prices (model_key, price, store) VALUES ${prices.slice(index, index + 200).join(", ")} ON CONFLICT (model_key) DO UPDATE SET price = excluded.price, store = excluded.store WHERE model_prices.price IS NOT excluded.price OR model_prices.store IS NOT excluded.store;`);
 }
 // Click records follow the privacy page: 90 days.
 statements.push(`DELETE FROM clicks WHERE ts < '${new Date(seenAt - 90 * 24 * 60 * 60 * 1000).toISOString()}';`);
