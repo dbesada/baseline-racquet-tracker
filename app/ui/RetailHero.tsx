@@ -4,6 +4,7 @@ import { hasAffiliateLinks } from "./affiliate-disclosure";
 import { AffiliateNote } from "./AffiliateNote";
 import type { Dashboard, OpportunityMode, RacquetSpec } from "./baseline-types";
 import { money, outboundHref, outboundRel, relativeTime } from "./baseline-catalogue";
+import { sourceHealthLine } from "../lib/source-health-text";
 import type { Opportunity } from "./dashboard-insights";
 import { PatternBadge, RacquetName } from "./racquet-visuals";
 
@@ -34,7 +35,7 @@ export function RetailHero({ data, loading, checking, error, notice, opportuniti
       <div className="hero-copy">
         <p className="eyebrow">CANADIAN RACQUET PRICE TRACKER</p>
         <h1>Wait for the<br /><em>right bounce.</em></h1>
-        <p className="lede">Baseline compares tennis racquet prices across Canadian stores every 3 hours, so you can see who has the lowest price before you buy.</p>
+        <p className="lede">Baseline compares tennis racquet, string and shoe prices at Canadian stores every 3 hours, so you can see who has the lowest price before you buy.</p>
         {search}
         <div className="hero-actions">
           {!data || data.publicPreview ? <span className="public-refresh-note">Prices refresh automatically<br /><strong>Every 3 hours</strong></span> : <button className="check-button" onClick={onCheckNow} disabled={checking}>
@@ -99,10 +100,12 @@ export function RetailHero({ data, loading, checking, error, notice, opportuniti
   );
 }
 
-export function SourceHealth({ data }: { data: Dashboard | null }) {
+// `staleHere`: how many prices in the section on screen were kept from an earlier check.
+export function SourceHealth({ data, staleHere = 0 }: { data: Dashboard | null; staleHere?: number }) {
   if (!data?.sourceHealth) return null;
-  return <div className={`source-health ${data.sourceHealth.failures ? "partial" : "healthy"}`} aria-label="Price data health">
-    <span className="source-health-state"><i />{data.sourceHealth.failures ? "Some stores still updating" : "All stores up to date"}</span>
+  const line = sourceHealthLine({ failures: data.sourceHealth.failures, staleHere, checked: relativeTime(data.lastCheck?.checkedAt) });
+  return <div className={`source-health ${line.tone}`} aria-label="Price data health">
+    <span className="source-health-state"><i />{line.text}</span>
     <span><strong>{data.sourceHealth.freshOffers}</strong> current prices</span>
     {!data.publicPreview && <details>
       <summary>Data details</summary>

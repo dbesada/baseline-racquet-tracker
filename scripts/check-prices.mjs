@@ -1553,6 +1553,9 @@ function shoeBrand(vendor, title = "") {
     ?? (String(vendor ?? "").trim() || String(title ?? "").split(/\s+/)[0] || "Other");
 }
 
+// A shoe card's photo tile is 84px wide: 240px covers high-density phone screens.
+const shoePhotoWidth = 240;
+
 async function fetchShoeStore([store, origin, catalogUrl, scope]) {
   const products = await fetchShopifyCatalogs(`${store} tennis shoes`, catalogUrl, 25000);
   return products.flatMap((product) => {
@@ -1589,6 +1592,7 @@ async function fetchShoeStore([store, origin, catalogUrl, scope]) {
     if (!sizes.size) return [];
     const sizeList = [...sizes.values()].sort((a, b) => a.size.localeCompare(b.size, "en-CA", { numeric: true }));
     const cheapest = sizeList.reduce((best, entry) => (entry.price < best.price ? entry : best));
+    const imageUrl = listingPhoto(product, null, origin, false, shoePhotoWidth);
     return [{
       id: `shoe:${store}:${product.handle}`,
       store,
@@ -1601,6 +1605,7 @@ async function fetchShoeStore([store, origin, catalogUrl, scope]) {
       gender,
       court,
       sizes: sizeList,
+      ...(imageUrl ? { imageUrl } : {}),
     }];
   });
 }

@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { matchesNameSearch } from "../lib/name-search";
 import { sectionCount } from "../lib/section-count";
-import type { StringFormatFilter, StringGroup, StringOffer, StringTypeFilter } from "./baseline-types";
+import { sortStringGroups } from "../lib/string-order";
+import type { StringFormatFilter, StringGroup, StringOffer, StringSort, StringTypeFilter } from "./baseline-types";
 import { canonicalStringBrand, freshnessRank, money, outboundHref, outboundRel, relativeTime, stringFamilyKey, stringFormatOrder, stringGaugeOrder, stringPageSize, stringTypeOrder } from "./baseline-catalogue";
 
 // Filter state lives in the parent (through this hook) so the choices survive
@@ -12,6 +14,8 @@ export function useStringMarket(stringOffers: StringOffer[] | undefined) {
   const [brandFilter, setBrandFilter] = useState("all");
   const [gaugeFilter, setGaugeFilter] = useState("all");
   const [formatFilter, setFormatFilter] = useState<StringFormatFilter>("all");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<StringSort>("featured");
   const [visibleCount, setVisibleCount] = useState(stringPageSize);
 
   const allGroups = useMemo<StringGroup[]>(() => {
@@ -21,7 +25,8 @@ export function useStringMarket(stringOffers: StringOffer[] | undefined) {
       const key = stringFamilyKey(offer);
       grouped.set(key, [...(grouped.get(key) ?? []), offer]);
     }
-    return [...grouped.entries()].map(([key, offers]) => {
+    // Sets lead each string type; reels come last.
+    return sortStringGroups([...grouped.entries()].map(([key, offers]) => {
       const sorted = offers.sort((a, b) =>
         freshnessRank(a) - freshnessRank(b)
         || (a.currentPrice ?? Infinity) - (b.currentPrice ?? Infinity)
@@ -41,11 +46,7 @@ export function useStringMarket(stringOffers: StringOffer[] | undefined) {
         offers: sorted,
         bestOffer: sorted[0],
       };
-    }).sort((a, b) =>
-      stringTypeOrder.indexOf(a.type) - stringTypeOrder.indexOf(b.type)
-      || a.brand.localeCompare(b.brand, "en-CA", { sensitivity: "base" })
-      || a.title.localeCompare(b.title, "en-CA", { sensitivity: "base" })
-      || (a.bestOffer.currentPrice ?? Infinity) - (b.bestOffer.currentPrice ?? Infinity));
+    }), "featured", stringTypeOrder);
   }, [stringOffers]);
   const availableGauges = useMemo(() =>
     stringGaugeOrder.filter((gauge) => allGroups.some((group) => group.gauges.includes(gauge))),
@@ -57,12 +58,15 @@ export function useStringMarket(stringOffers: StringOffer[] | undefined) {
   const availableFormats = useMemo(() =>
     stringFormatOrder.filter((format) => allGroups.some((group) => group.format === format)),
   [allGroups]);
-  const filteredGroups = useMemo(() => allGroups.filter((group) =>
+  const filteredGroups = useMemo(() => sortStringGroups(allGroups.filter((group) =>
     (typeFilter === "all" || group.type === typeFilter)
     && (brandFilter === "all" || group.brand === brandFilter)
     && (gaugeFilter === "all" || group.gauges.includes(gaugeFilter))
-    && (formatFilter === "all" || group.format === formatFilter)),
-  [allGroups, brandFilter, formatFilter, gaugeFilter, typeFilter]);
+    && (formatFilter === "all" || group.format === formatFilter)
+    // A card covers several gauges, colours and stores: every listing's own title is searched too,
+    // and each gauge as people type it ("17", "17g", "17 gauge").
+    && matchesNameSearch(search, group.brand, group.title, group.type, group.format, ...group.gauges.filter((gauge) => gauge !== "Not listed").map((gauge) => `${gauge} ${gauge}g gauge`), ...group.offers.map((offer) => offer.title))), sort, stringTypeOrder),
+  [allGroups, brandFilter, formatFilter, gaugeFilter, search, sort, typeFilter]);
   const visibleGroups = typeFilter === "all"
     ? stringTypeOrder.flatMap((type) => filteredGroups.filter((group) => group.type === type).slice(0, visibleCount))
     : filteredGroups.slice(0, visibleCount * 6);
@@ -85,7 +89,7 @@ export function useStringMarket(stringOffers: StringOffer[] | undefined) {
 
   return {
     typeFilter, setTypeFilter, brandFilter, setBrandFilter, gaugeFilter, setGaugeFilter, formatFilter, setFormatFilter,
-    setVisibleCount, allGroups, availableGauges, availableBrands, availableFormats, filteredGroups, visibleGroups,
+    search, setSearch, sort, setSort, setVisibleCount, allGroups, availableGauges, availableBrands, availableFormats, filteredGroups, visibleGroups,
     groupsByType, stats, guideExamples,
     resetPaging: () => setVisibleCount(stringPageSize),
   };
@@ -97,6 +101,7 @@ export function StringMarket({ market, loading }: { market: StringMarketState; l
   const { stats, filteredGroups, visibleGroups, resetPaging } = market;
   // A section lists a few products at a time: its heading says how many there are in all.
   const totalIn = (type: string) => filteredGroups.filter((group) => group.type === type).length;
+  const otherFilters = market.typeFilter !== "all" || market.brandFilter !== "all" || market.gaugeFilter !== "all" || market.formatFilter !== "all";
   return (
     <section className="string-market" aria-label="Tennis strings categorized by construction type and gauge">
       <div className="string-market-summary">
@@ -111,6 +116,7 @@ export function StringMarket({ market, loading }: { market: StringMarketState; l
           <span className="settings-label">FILTER STRINGS</span>
           <strong>{filteredGroups.length} results</strong>
         </div>
+        <label className="market-search"><span>Search</span><input type="search" value={market.search} placeholder="RPM Blast, NXT, ALU Power…" onChange={(event) => { market.setSearch(event.target.value); resetPaging(); }} /></label>
         <label><span>Construction type</span><select value={market.typeFilter} onChange={(event) => { market.setTypeFilter(event.target.value as StringTypeFilter); resetPaging(); }}>
           <option value="all">All string types</option>
           {stringTypeOrder.map((type) => <option value={type} key={type}>{type}</option>)}
@@ -121,13 +127,16 @@ export function StringMarket({ market, loading }: { market: StringMarketState; l
         </select></label>
         <label><span>Gauge</span><select value={market.gaugeFilter} onChange={(event) => { market.setGaugeFilter(event.target.value); resetPaging(); }}>
           <option value="all">All gauges</option>
-          {market.availableGauges.map((gauge) => <option value={gauge} key={gauge}>{gauge === "Not listed" ? "Gauge not listed" : `${gauge} gauge`}</option>)}
+          {market.availableGauges.map((gauge) => <option value={gauge} key={gauge}>{gauge === "Not listed" ? "Not listed" : `${gauge} gauge`}</option>)}
         </select></label>
         <label><span>Package format</span><select value={market.formatFilter} onChange={(event) => { market.setFormatFilter(event.target.value as StringFormatFilter); resetPaging(); }}>
           <option value="all">All formats</option>
           {market.availableFormats.map((format) => <option value={format} key={format}>{format}</option>)}
         </select></label>
-        {(market.typeFilter !== "all" || market.brandFilter !== "all" || market.gaugeFilter !== "all" || market.formatFilter !== "all") && <button className="clear-catalogue" onClick={() => { market.setTypeFilter("all"); market.setBrandFilter("all"); market.setGaugeFilter("all"); market.setFormatFilter("all"); resetPaging(); }}>Clear</button>}
+        <label><span>Sort</span><select value={market.sort} onChange={(event) => { market.setSort(event.target.value as StringSort); resetPaging(); }}>
+          <option value="featured">Sets first</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="discount">Biggest savings</option>
+        </select></label>
+        {(market.typeFilter !== "all" || market.brandFilter !== "all" || market.gaugeFilter !== "all" || market.formatFilter !== "all" || market.search || market.sort !== "featured") && <button className="clear-catalogue" onClick={() => { market.setTypeFilter("all"); market.setBrandFilter("all"); market.setGaugeFilter("all"); market.setFormatFilter("all"); market.setSearch(""); market.setSort("featured"); resetPaging(); }}>Clear</button>}
       </div>
       <div className="string-type-sections">
         {market.groupsByType.map((section) => (
@@ -147,7 +156,7 @@ export function StringMarket({ market, loading }: { market: StringMarketState; l
           Show more strings <span>{visibleGroups.length} of {filteredGroups.length} shown</span>
         </button>
       )}
-      {!loading && !filteredGroups.length && <div className="special-market-empty"><strong>No in-stock strings match those filters.</strong><span>Try another type or gauge; Baseline refreshes string catalogues every three hours.</span></div>}
+      {!loading && !filteredGroups.length && <div className="special-market-empty"><strong>{!market.search.trim() ? "No in-stock strings match those filters." : otherFilters ? `No in-stock strings match “${market.search.trim()}” with those filters.` : `No in-stock strings match “${market.search.trim()}”.`}</strong><span>{!market.search.trim() ? "Try another type or gauge; " : otherFilters ? "Try clearing a filter, or check the spelling; " : "Check the spelling or try fewer words; "}Baseline refreshes string catalogues every three hours.</span></div>}
     </section>
   );
 }
