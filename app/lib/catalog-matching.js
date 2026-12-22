@@ -264,7 +264,7 @@ function classifyByName(title) {
   if (/pro staff x\b/.test(value)) return "pro-staff-x";
   if (/pro staff rf ?97\b.*\bv13\b|rf ?97\b.*\bv13\b/.test(value)) return "pro-staff-rf97-v13";
   if (/rf 01 pro\b/.test(value)) return "rf-01-pro";
-  if (/rf 01 futures?\b/.test(value)) return null;
+  if (/rf 01 futures?\b/.test(value)) return "rf-01-future";
   if (/rf 01\b/.test(value)) return "rf-01";
   if (/shift 99 pro\b/.test(value)) return null;
   if (/shift 99\b/.test(value)) return "shift-99";

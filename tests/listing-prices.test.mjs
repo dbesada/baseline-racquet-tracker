@@ -29,7 +29,7 @@ test("every racquet's own name matches itself", () => {
 test("a listing that names another generation or variant is not priced as the current racquet", () => {
   for (const title of [
     "Yonex EZONE 98 9th Gen", "Yonex VCORE 100L Sand Beige", "Yonex EZONE 98 v7", "Yonex VCORE 98L (7th generation)", "Yonex VCORE 95 (2023)",
-    "Yonex VCORE 98 Tour (2023)", "Wilson Pro Staff 97 v15", "Wilson Shift 99 Pro V1", "Wilson RF 01 Future", "Babolat Pure Strike 16x19 (3rd Gen.)",
+    "Yonex VCORE 98 Tour (2023)", "Wilson Pro Staff 97 v15", "Wilson Shift 99 Pro V1", "Babolat Pure Strike 16x19 (3rd Gen.)",
     "Dunlop CX 200 OS 2024", "Dunlop CX 200 18x20 2027", "Dunlop FX 500 Lite", "Tecnifibre TF-40 305 16M", "Babolat Pure Aero 98 (Gen 9) x 2 Matched Pair",
     "Babolat Pure Strike 98 16/19 (305g) 101406-323", "Tecnifibre TF40 (305g) 16x19 14TF430563",
     // As the price check reads them, with the variant's grip after the title.
@@ -39,7 +39,7 @@ test("a listing that names another generation or variant is not priced as the cu
   for (const [title, modelKey] of [
     ["Yonex VCORE 100 Alpha SL Strung (8th Gen.)", "vcore-alpha"], ["Yonex EZONE 98 (8th Gen.) Blast Blue", "ezone-98"], ["Yonex EZONE 98 v8 Espresso Brown", "ezone-98"],
     ["Yonex EZONE 98 7th generation", "ezone-98-2022"], ["Babolat Pure Aero+ GEN 9 2026", "pure-aero-plus"], ["Babolat Pure Drive + gen 11", "pure-drive-plus"],
-    ["Babolat Pure Drive Gen 11 + Backpack", "pure-drive-100"], ["Head Boom MP UL Alternate", "boom-mp-ul-2026"], ["Wilson Clash 100 V3.0", "clash-100"], ["Wilson Pro Staff X v.14", "pro-staff-x"],
+    ["Babolat Pure Drive Gen 11 + Backpack", "pure-drive-100"], ["Head Boom MP UL Alternate", "boom-mp-ul-2026"], ["Wilson RF 01 Future 280g", "rf-01-future"], ["RF 01 Future", "rf-01-future"], ["Wilson RF 01 300g", "rf-01"], ["Wilson RF 01 Pro (320g)", "rf-01-pro"], ["Wilson Clash 100 V3.0", "clash-100"], ["Wilson Pro Staff X v.14", "pro-staff-x"],
     ["Head Radical MP 2025 Unstrung (231015) 2 (4 1/4'')", "radical-mp-2025"], ["Babolat Pure Strike 98 16x19 4th Gen 4 3/8", "pure-strike-98"], ["Wilson Clash 100 v3 L2 (4 1/4)", "clash-100"],
   ]) assert.equal(classify(title), modelKey, title);
   assert.equal(classifyUsed("Babolat Pure Drive Plus Grip 3"), "pure-drive-plus");

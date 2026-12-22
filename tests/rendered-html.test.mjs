@@ -504,7 +504,7 @@ test("recognizes the expanded current and legacy racquet catalogue", async () =>
   assert.match(ui, /Concept Edition/);
 
   // Both the API and the monitor import this one catalogue, and every model has a target.
-  assert.equal(Object.keys(modelNames).length, 201);
+  assert.equal(Object.keys(modelNames).length, 202);
   assert.deepEqual(Object.keys(defaultTargets).sort(), Object.keys(modelNames).sort());
   for (const source of [route, monitor]) assert.match(source, /lib\/racquet-catalogue\.js"/);
   for (const field of ["strungWeight", "strungBalance", "swingweight", "composition", "tension", "productCode"]) {
