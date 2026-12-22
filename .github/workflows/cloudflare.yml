@@ -91,9 +91,21 @@ jobs:
       - run: mkdir -p .data out dist/client
       - name: Load the last price check and the owner's settings
         run: |
-          $WRANGLER kv key get monitor-state.json --namespace-id "$KV_NAMESPACE_ID" --remote > .data/baseline-monitor.json || rm -f .data/baseline-monitor.json
+          # A missing file is normal at first. Any other error is tried three
+          # times and then stops the run: starting empty would lose the owner's
+          # settings and what is known about each store.
+          load() {
+            for attempt in 1 2 3; do
+              if $WRANGLER kv key get "$1" --namespace-id "$KV_NAMESPACE_ID" --remote > "$2" 2> out/load-error.txt; then return 0; fi
+              cat out/load-error.txt >&2
+              if grep -q "404: Not Found" out/load-error.txt; then rm -f "$2"; return 0; fi
+              sleep 5
+            done
+            return 1
+          }
+          load monitor-state.json .data/baseline-monitor.json
           node -e 'JSON.parse(require("fs").readFileSync(".data/baseline-monitor.json","utf8"))' 2>/dev/null || rm -f .data/baseline-monitor.json
-          $WRANGLER kv key get settings.json --namespace-id "$KV_NAMESPACE_ID" --remote > .data/baseline-settings.json || rm -f .data/baseline-settings.json
+          load settings.json .data/baseline-settings.json
           node -e 'JSON.parse(require("fs").readFileSync(".data/baseline-settings.json","utf8"))' 2>/dev/null || rm -f .data/baseline-settings.json
       - name: Skip a scheduled run when a recent check exists
         id: fresh

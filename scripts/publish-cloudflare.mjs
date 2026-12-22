@@ -188,6 +188,6 @@ if (pageData) {
 }
 await writeFile(`${outDir}/dashboard.json`, JSON.stringify(dashboard));
 await writeFile(`${outDir}/dashboard-admin.json`, JSON.stringify({ ...dashboard, publicPreview: false }));
-await writeFile(`${outDir}/operations.json`, JSON.stringify({ sourceHealth: dashboard.sourceHealth, quietStores: quietStores(state), dropsLast24Hours: dashboard.dropsLast24Hours, lastCheck: dashboard.lastCheck }));
+await writeFile(`${outDir}/operations.json`, JSON.stringify({ sourceHealth: dashboard.sourceHealth, quietStores: state.storeWatch && quietStores(state), dropsLast24Hours: dashboard.dropsLast24Hours, lastCheck: dashboard.lastCheck }));
 await writeFile(`${outDir}/offers.sql`, `${statements.join("\n")}\n`);
 console.log(`Dashboard: ${dashboard.offers.length} racquet listings, ${dashboard.saleOffers.length} on sale. Links: ${rows.length}. Racquet prices: ${prices.length}. History: ${history.size} racquets. Pages: ${pageData ? pageStatements.length - 1 : "skipped"}.`);
