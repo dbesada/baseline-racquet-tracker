@@ -206,9 +206,12 @@ export type AnalyticsSummary = {
     alertsSet: Array<{ mode: string; count: number }>;
     racquetPages?: Array<{ modelKey: string; name: string; count: number }>;
   };
-  operations: { freshOffers: number; liveSources: number; totalSources: number; dropsLast24Hours: number; lastChecked: string | null };
+  operations: { freshOffers: number; liveSources: number; totalSources: number; quietStores?: QuietStore[]; dropsLast24Hours: number; lastChecked: string | null };
   retailerWeeks?: RetailerWeeks;
 };
+
+/** A store that gives (almost) no listings now; lastGoodAt is null when it never did. */
+export type QuietStore = { store: string; parts: string[]; count: number; usual: number; lastGoodAt: string | null; error: string | null };
 
 export type RetailerWeekRow = { retailer: string; weeks: number[]; total: number; affiliate: number };
 

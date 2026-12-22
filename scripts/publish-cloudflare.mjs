@@ -10,11 +10,12 @@ import { loadAffiliateLinks } from "./affiliate-links.mjs";
 import { applyPersistentSettings, catalogueDashboard, mergeMonitorState } from "./dashboard-build.mjs";
 import { clickDetails, listKinds, offerDestination, offerLists } from "./outbound-rules.mjs";
 import { bestPrices, freshBestPrices } from "./price-alerts.mjs";
+import { quietStores } from "./store-watch.mjs";
 
 // After a price check on GitHub, writes what Cloudflare serves:
 //   out/dashboard.json  the public dashboard (KV key "dashboard.json")
 //   out/dashboard-admin.json  the same for the admin site (publicPreview false)
-//   out/operations.json tracker health for the admin Analytics report
+//   out/operations.json tracker health and quiet stores for the admin Analytics report
 //   out/offers.sql      every listing /go/ can open, with the affiliate link
 //                       applied, plus each racquet's lowest price (D1)
 //   out/history.sql     today's lowest price per racquet (D1 price_history)
@@ -187,6 +188,6 @@ if (pageData) {
 }
 await writeFile(`${outDir}/dashboard.json`, JSON.stringify(dashboard));
 await writeFile(`${outDir}/dashboard-admin.json`, JSON.stringify({ ...dashboard, publicPreview: false }));
-await writeFile(`${outDir}/operations.json`, JSON.stringify({ sourceHealth: dashboard.sourceHealth, dropsLast24Hours: dashboard.dropsLast24Hours, lastCheck: dashboard.lastCheck }));
+await writeFile(`${outDir}/operations.json`, JSON.stringify({ sourceHealth: dashboard.sourceHealth, quietStores: state.storeWatch && quietStores(state), dropsLast24Hours: dashboard.dropsLast24Hours, lastCheck: dashboard.lastCheck }));
 await writeFile(`${outDir}/offers.sql`, `${statements.join("\n")}\n`);
 console.log(`Dashboard: ${dashboard.offers.length} racquet listings, ${dashboard.saleOffers.length} on sale. Links: ${rows.length}. Racquet prices: ${prices.length}. History: ${history.size} racquets. Pages: ${pageData ? pageStatements.length - 1 : "skipped"}.`);
