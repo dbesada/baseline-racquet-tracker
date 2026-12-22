@@ -3,7 +3,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { readClickRows, weekStart, weeklyRetailerClicks } from "../scripts/click-report.mjs";
+import { readClickRows, weekStart, weeklyRetailerClicks, withoutBursts } from "../scripts/click-report.mjs";
 
 // Wednesday, October 7, 2026, noon in Toronto (EDT, UTC-4).
 const now = Date.parse("2026-10-07T16:00:00Z");
@@ -43,6 +43,17 @@ test("retailers beyond the top 15 are grouped as Other", () => {
   assert.equal(report.retailers[0].retailer, "Store 00");
   assert.deepEqual(report.other, { retailer: "Other (3)", weeks: [5 + 4 + 3, 0, 0, 0, 0, 0, 0, 0], total: 12, affiliate: 3 });
   assert.equal(report.totalClicks, rows.length);
+});
+
+test("minutes with more clicks than people could make are left out", () => {
+  const rows = [
+    ...Array.from({ length: 61 }, (_, index) => ({ ts: `2026-12-05T19:55:00.${String(index).padStart(3, "0")}Z`, retailer: "Crawled" })),
+    ...Array.from({ length: 60 }, (_, index) => ({ ts: `2026-12-05T19:58:${String(index).padStart(2, "0")}.000Z`, retailer: "Busy" })),
+    { ts: "2026-12-06T10:00:00.000Z", retailer: "ATR Sports" },
+  ];
+  const { clicks, bursts } = withoutBursts(rows);
+  assert.equal(bursts.length, 61);
+  assert.deepEqual([...new Set(clicks.map((row) => row.retailer))], ["Busy", "ATR Sports"]);
 });
 
 test("bad rows are skipped and an empty or missing log gives an empty report", async () => {

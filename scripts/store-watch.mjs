@@ -35,7 +35,7 @@ function countsByStore(state) {
       const row = rows.get(key) ?? { store, part, count: 0, answered: false, error: null };
       row.count += result.offers ?? 0;
       row.answered ||= Boolean(result.ok);
-      row.error ??= result.error || null;
+      row.error ??= result.error?.replace(`${store}: `, "") || null;
       rows.set(key, row);
     }
   }
