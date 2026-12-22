@@ -7,6 +7,9 @@ name: Cloudflare
 #           dashboard and buy links, and sends price alerts. "publish" only
 #           rebuilds the dashboard from the last check with the current
 #           settings (the admin site starts it after a settings change).
+#   store-warning  fails on purpose, once, when a store has given no prices
+#           for a day, so that GitHub emails the owner. Its name says which
+#           store; the prices of the other stores are already published.
 # Both stay off until the repository variable CLOUDFLARE_ACCOUNT_ID is set
 # (after the CLOUDFLARE_API_TOKEN secret exists).
 
@@ -71,6 +74,8 @@ jobs:
     if: vars.CLOUDFLARE_ACCOUNT_ID != '' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.job != 'site'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      store_warning: ${{ steps.stores.outputs.warning }}
     # A publish waits for a running check instead of being dropped.
     concurrency:
       group: cloudflare-prices
@@ -102,6 +107,7 @@ jobs:
             require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "skip=" + skip + "\n");
           '
       - name: Check prices
+        id: check
         if: steps.fresh.outputs.skip != 'true' && (github.event_name == 'schedule' || inputs.job != 'publish')
         run: node scripts/check-prices.mjs
         env:
@@ -133,6 +139,11 @@ jobs:
           $WRANGLER kv key put dashboard-admin.json --path out/dashboard-admin.json --namespace-id "$KV_NAMESPACE_ID" --remote
           $WRANGLER kv key put operations.json --path out/operations.json --namespace-id "$KV_NAMESPACE_ID" --remote
           $WRANGLER kv key put monitor-state.json --path .data/baseline-monitor.json --namespace-id "$KV_NAMESPACE_ID" --remote
+      # After Publish, which saves that these stores have been reported.
+      - name: Look for stores that stopped giving prices
+        id: stores
+        if: steps.check.outcome == 'success'
+        run: node scripts/store-warning.mjs .data/baseline-monitor.json
       - name: Send price alerts
         if: steps.fresh.outputs.skip != 'true' && (github.event_name == 'schedule' || inputs.job != 'publish')
         env:
@@ -144,3 +155,16 @@ jobs:
       - name: Summarize
         if: always()
         run: test -f .data/baseline-monitor.json && node scripts/summarize-check.mjs .data/baseline-monitor.json >> "$GITHUB_STEP_SUMMARY" || true
+
+  store-warning:
+    name: ${{ needs.prices.outputs.store_warning || 'Store warning' }}
+    needs: prices
+    # Also when a later step of the check failed: a store is only reported once.
+    if: ${{ !cancelled() && needs.prices.outputs.store_warning != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Email the owner by failing
+        run: |
+          echo "This job only fails so that GitHub sends an email. The other stores' prices are published."
+          echo "The notes on this run's page say which store stopped, since when, and why."
+          exit 1
