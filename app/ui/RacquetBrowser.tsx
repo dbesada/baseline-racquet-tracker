@@ -9,6 +9,10 @@ import { TermHelp } from "./TermTip";
 
 const preorderTitle = /pre[- ]?order|preorder|reserve now|coming soon/i;
 
+// Cards fade in one after another. Only the first few of each page wait their
+// turn, so a card far down the list is never held back for seconds.
+const maxStaggeredCards = 6;
+
 // Browse views that are not racquet lists.
 const nonRacquetViews: BrandViewKey[] = ["special", "strings", "balls", "shoes", "accessories", "guide", "string-guide"];
 
@@ -29,13 +33,21 @@ export function useRacquetCatalogue(data: Dashboard | null, specs: Record<string
       .map((spec) => specNumber(spec.head))
       .filter((size): size is number => Number.isFinite(size) && size >= 80 && size <= 140),
   )].sort((a, b) => a - b), [specs]);
-  const filterModelKeys = useCallback((keys: string[]) => sortCatalogueKeys(
-    keys.filter((key) => matchesCatalogueFilters(key, headSizeFilter, weightFilter, patternFilter, specs)),
-    sort,
-    specs,
-    data?.modelNames ?? {},
-    metrics,
-  ), [metrics, sort, data?.modelNames, headSizeFilter, patternFilter, specs, weightFilter]);
+  // Racquets whose card shows a price: in stock, or open for pre-order.
+  const pricedKeys = useMemo(() => new Set((data?.offers ?? [])
+    .filter((offer) => offer.currentPrice !== null && (offer.inStock || preorderTitle.test(offer.title)))
+    .map((offer) => offer.modelKey)), [data?.offers]);
+  const filterModelKeys = useCallback((keys: string[]) => {
+    const sorted = sortCatalogueKeys(
+      keys.filter((key) => matchesCatalogueFilters(key, headSizeFilter, weightFilter, patternFilter, specs)),
+      sort,
+      specs,
+      data?.modelNames ?? {},
+      metrics,
+    );
+    // Featured order keeps its sequence, with racquets no store has a price for moved to the end.
+    return sort === "featured" ? [...sorted.filter((key) => pricedKeys.has(key)), ...sorted.filter((key) => !pricedKeys.has(key))] : sorted;
+  }, [metrics, sort, data?.modelNames, headSizeFilter, patternFilter, pricedKeys, specs, weightFilter]);
   const brandModelKeys = useMemo(() => {
     if (activeBrand === "all") return data?.modelOrder ?? [];
     if (activeBrand === "catalogue") return (data?.modelOptions ?? []).map((option) => option.key);
@@ -91,6 +103,7 @@ export type RacquetCardContext = {
   onDealOpen: () => void;
   onShowRetailers: (modelKey: string) => void;
   onOpenRacquet: (modelKey: string) => void;
+  onOpenAlert: (modelKey: string) => void;
 };
 
 export function RacquetBrowser({ catalogue, cards, modelFetch, onBrandChange, onGripSizeChange }: {
@@ -212,7 +225,7 @@ function ModelCard({ modelKey, index, featured, cards }: { modelKey: string; ind
   const compareFull = compareKeys.length >= maxCompareFrames && !selected;
   const validation = validationPresentation(data?.specValidation?.[modelKey]);
   return (
-    <article className={`model-card ${accents[modelKey] ?? "blue"}`} style={{ "--delay": `${index * 70}ms` } as React.CSSProperties}>
+    <article className={`model-card ${accents[modelKey] ?? "blue"}`} style={{ "--delay": `${Math.min(index % cataloguePageSize, maxStaggeredCards) * 70}ms` } as React.CSSProperties}>
       <div className="card-top">
         <span className="model-number">{featured ? "FEATURED" : String(index + 1).padStart(2, "0")}</span>
         <div className="card-controls">
@@ -237,7 +250,7 @@ function ModelCard({ modelKey, index, featured, cards }: { modelKey: string; ind
             <label><span>$</span><input autoFocus inputMode="decimal" value={targetEditor.draft} onChange={(event) => targetEditor.setDraft(event.target.value)} aria-label="Target price in Canadian dollars" /></label>
             <button type="submit">Save</button>
           </form>
-        ) : <span className="target-actions"><button className="target-button" onClick={() => targetEditor.start(modelKey, target)}>{money.format(target)} <span>edit</span></button><button className="target-alert" onClick={() => cards.onOpenRacquet(modelKey)} aria-label={`Set a price alert for ${data?.modelNames[modelKey] ?? modelKey}`} title="Price alert">🔔</button></span>}
+        ) : <span className="target-actions"><button className="target-button" onClick={() => targetEditor.start(modelKey, target)}>{money.format(target)} <span>edit</span></button><button className="target-alert" onClick={() => cards.onOpenAlert(modelKey)} aria-label={`Set a price alert for ${data?.modelNames[modelKey] ?? modelKey}`} title="Price alert">🔔</button></span>}
       </div>
       <div className="offers">
         {loading ? <div className="loading-line" /> : available.length ? available.slice(0, 3).map((offer, offerIndex) => {

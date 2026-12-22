@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { sectionCount } from "../lib/section-count";
 import type { StringFormatFilter, StringGroup, StringOffer, StringTypeFilter } from "./baseline-types";
 import { canonicalStringBrand, freshnessRank, money, outboundHref, outboundRel, relativeTime, stringFamilyKey, stringFormatOrder, stringGaugeOrder, stringPageSize, stringTypeOrder } from "./baseline-catalogue";
 
@@ -94,6 +95,8 @@ export type StringMarketState = ReturnType<typeof useStringMarket>;
 
 export function StringMarket({ market, loading }: { market: StringMarketState; loading: boolean }) {
   const { stats, filteredGroups, visibleGroups, resetPaging } = market;
+  // A section lists a few products at a time: its heading says how many there are in all.
+  const totalIn = (type: string) => filteredGroups.filter((group) => group.type === type).length;
   return (
     <section className="string-market" aria-label="Tennis strings categorized by construction type and gauge">
       <div className="string-market-summary">
@@ -131,7 +134,7 @@ export function StringMarket({ market, loading }: { market: StringMarketState; l
           <section className="string-type-section" key={section.type}>
             <div className="string-type-heading">
               <div><span>STRING TYPE</span><h3>{section.type}</h3></div>
-              <b>{section.groups.length} {section.groups.length === 1 ? "product" : "products"}</b>
+              <b>{sectionCount(section.groups.length, totalIn(section.type))}</b>
             </div>
             <div className="string-grid">
               {section.groups.map((group) => <StringCard group={group} key={group.key} />)}
@@ -164,10 +167,10 @@ function StringCard({ group }: { group: StringGroup }) {
       <div className="string-gauges" aria-label={`Available gauges: ${group.gauges.join(", ")}`}>
         {group.gauges.map((gauge) => <b key={`${group.key}-${gauge}`}>{gauge === "Not listed" ? "Gauge n/a" : gauge}</b>)}
       </div>
-      <div className="string-card-price">
+      <a className="string-card-price" href={outboundHref(offer.id)} target="_blank" rel={outboundRel}>
         <span><small>{offer.sourceState === "stale" ? "LAST VERIFIED" : "BEST PRICE"}</small><strong>{money.format(offer.currentPrice ?? 0)}</strong></span>
-        <span><small>AT</small><b>{offer.store}</b></span>
-      </div>
+        <span><small>VIEW AT <i aria-hidden="true">↗</i></small><b>{offer.store}</b></span>
+      </a>
       {offer.compareAtPrice != null && offer.compareAtPrice > (offer.currentPrice ?? 0) && <div className="string-saving"><del>{money.format(offer.compareAtPrice)}</del><strong>Save {Math.round((1 - (offer.currentPrice ?? 0) / offer.compareAtPrice) * 100)}%</strong></div>}
       <details className="string-retailers">
         <summary>Compare {group.offers.length} {group.offers.length === 1 ? "offer" : "offers"}</summary>

@@ -103,6 +103,8 @@ export function BaselineApp() {
   const [retailerModelKey, setRetailerModelKey] = useState<string | null>(null);
   const [imagePreviewKey, setImagePreviewKey] = useState<string | null>(null);
   const [racquetTab, setRacquetTab] = useState<RacquetDialogTab>("specs");
+  // The bell on a racquet card opens the pop-up with its price alert form showing.
+  const [racquetAlertOpen, setRacquetAlertOpen] = useState(false);
   const [opportunityMode, setOpportunityMode] = useState<OpportunityMode>("target");
   const [coachOpen, setCoachOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -261,7 +263,7 @@ export function BaselineApp() {
   useEffect(() => {
     const openFromLink = () => {
       const modelKey = racquetKeyFromHash(window.location.hash);
-      if (modelKey && modelNames?.[modelKey]) { setRacquetTab("specs"); setRetailerModelKey(modelKey); }
+      if (modelKey && modelNames?.[modelKey]) { setRacquetTab("specs"); setRacquetAlertOpen(false); setRetailerModelKey(modelKey); }
     };
     openFromLink();
     window.addEventListener("hashchange", openFromLink);
@@ -520,8 +522,9 @@ export function BaselineApp() {
   };
 
   // A racquet's name or photo opens its specs; "Browse every retailer" opens its prices.
-  const openRacquet = (modelKey: string) => { setRacquetTab("specs"); setRetailerModelKey(modelKey); };
-  const showRetailers = (modelKey: string) => { setRacquetTab("retailers"); setRetailerModelKey(modelKey); };
+  const openRacquet = (modelKey: string) => { setRacquetTab("specs"); setRacquetAlertOpen(false); setRetailerModelKey(modelKey); };
+  const showRetailers = (modelKey: string) => { setRacquetTab("retailers"); setRacquetAlertOpen(false); setRetailerModelKey(modelKey); };
+  const openRacquetAlert = (modelKey: string) => { setRacquetTab("specs"); setRacquetAlertOpen(true); setRetailerModelKey(modelKey); };
 
   const toggleCompare = (modelKey: string) => {
     const isAdding = !compareKeys.includes(modelKey) && compareKeys.length < maxCompareFrames;
@@ -551,6 +554,7 @@ export function BaselineApp() {
     onDealOpen: () => trackAnalytics("deal_open"),
     onShowRetailers: showRetailers,
     onOpenRacquet: openRacquet,
+    onOpenAlert: openRacquetAlert,
   };
   const openCoach = () => { trackAnalytics("coach_open"); setCoachOpen(true); };
   const browseRacquets = () => {
@@ -726,6 +730,7 @@ export function BaselineApp() {
         offers={retailerModelOffers}
         spec={resolvedRacquetSpecs[retailerModelKey]}
         tab={racquetTab}
+        alertOpen={racquetAlertOpen}
         compared={compareKeys.includes(retailerModelKey)}
         compareFull={compareKeys.length >= maxCompareFrames}
         onTabChange={setRacquetTab}

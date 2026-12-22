@@ -223,7 +223,7 @@ function UsedModelCard({ modelKey, index, data, spec, targetEditor, onOpenRacque
   const bestUsedOffer = modelUsedOffers[0];
   const editingKey = `used:${modelKey}`;
   return (
-    <article className={`model-card used-model-card ${accents[modelKey] ?? "blue"}`} style={{ "--delay": `${index * 70}ms` } as React.CSSProperties}>
+    <article className={`model-card used-model-card ${accents[modelKey] ?? "blue"}`} style={{ "--delay": `${Math.min(index, 6) * 70}ms` } as React.CSSProperties}>
       <div className="card-top">
         <span className="model-number">0{index + 1}</span>
         <span className={`deal-pill used-pill ${modelUsedOffers.length ? "has-live" : ""}`}>{modelUsedOffers.length ? `${modelUsedOffers.length} live` : "Searching"}</span>
