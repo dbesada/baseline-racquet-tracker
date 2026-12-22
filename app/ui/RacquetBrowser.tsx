@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BrandViewKey, CatalogueMetric, CatalogueSort, Dashboard, GripSize, HeadSizeFilter, PatternFilter, RacquetSpec, TargetEditor, WeightFilter } from "./baseline-types";
-import { accents, cataloguePageSize, featuredByBrand, gripOptions, matchesCatalogueFilters, maxCompareFrames, modelBrand, money, outboundHref, outboundRel, relativeTime, sortCatalogueKeys, specNumber, uniqueRetailerOffers, validationPresentation } from "./baseline-catalogue";
+import { accents, alphabeticalBrandList, cataloguePageSize, featuredByBrand, gripOptions, matchesCatalogueFilters, maxCompareFrames, modelBrand, money, outboundHref, outboundRel, relativeTime, sortCatalogueKeys, specNumber, uniqueRetailerOffers, validationPresentation } from "./baseline-catalogue";
 import { CardSpecs, PatternBadge, PlayerFit, PlayRatings, RacquetImage, RacquetName } from "./racquet-visuals";
 import { SaleRack } from "./SaleRack";
 import { TermHelp } from "./TermTip";
@@ -11,6 +11,9 @@ const preorderTitle = /pre[- ]?order|preorder|reserve now|coming soon/i;
 
 // Browse views that are not racquet lists.
 const nonRacquetViews: BrandViewKey[] = ["special", "strings", "balls", "shoes", "accessories", "guide", "string-guide"];
+
+// One brand's racquets, chosen in the filter bar (not the watchlist or all brands).
+const isBrandView = (view: BrandViewKey) => view !== "all" && view !== "catalogue" && !nonRacquetViews.includes(view);
 
 // Catalogue filter state lives in the parent (through this hook) so the
 // choices survive switching to another tab and back.
@@ -39,22 +42,19 @@ export function useRacquetCatalogue(data: Dashboard | null, specs: Record<string
     if (nonRacquetViews.includes(activeBrand)) return [];
     return (data?.modelOptions ?? []).filter((option) => modelBrand(option.key) === activeBrand).map((option) => option.key);
   }, [activeBrand, data]);
-  const featuredModelKeys = useMemo(() => {
-    if (activeBrand === "catalogue") return filterModelKeys(brandModelKeys);
-    if (activeBrand === "all") return brandModelKeys;
-    if (nonRacquetViews.includes(activeBrand)) return [];
+  // A brand's featured picks lead its list in featured order.
+  const brandPickKeys = useMemo(() => {
+    if (!isBrandView(activeBrand)) return [];
     const brand = activeBrand as keyof typeof featuredByBrand;
-    const preferred = data?.brandPicks?.[brand] ?? featuredByBrand[brand];
-    return preferred.filter((key) => brandModelKeys.includes(key));
-  }, [activeBrand, brandModelKeys, data, filterModelKeys]);
-  const visibleFeaturedModelKeys = useMemo(() =>
-    activeBrand === "catalogue" ? featuredModelKeys.slice(0, visibleCount) : featuredModelKeys,
-  [activeBrand, visibleCount, featuredModelKeys]);
-  const suggestedModelKeys = useMemo(() => {
-    if (activeBrand === "all" || activeBrand === "catalogue" || nonRacquetViews.includes(activeBrand)) return [];
-    const brand = activeBrand as keyof typeof featuredByBrand;
-    return brandModelKeys.filter((key) => !(data?.brandPicks?.[brand] ?? featuredByBrand[brand]).includes(key));
+    return (data?.brandPicks?.[brand] ?? featuredByBrand[brand]).filter((key) => brandModelKeys.includes(key));
   }, [activeBrand, brandModelKeys, data]);
+  const featuredModelKeys = useMemo(() => {
+    if (activeBrand === "all") return brandModelKeys;
+    return filterModelKeys([...new Set([...brandPickKeys, ...brandModelKeys])]);
+  }, [activeBrand, brandModelKeys, brandPickKeys, filterModelKeys]);
+  const visibleFeaturedModelKeys = useMemo(() =>
+    activeBrand === "all" ? featuredModelKeys : featuredModelKeys.slice(0, visibleCount),
+  [activeBrand, visibleCount, featuredModelKeys]);
   const saleOffers = useMemo(() => nonRacquetViews.includes(activeBrand)
     ? []
     : activeBrand === "all" || activeBrand === "catalogue"
@@ -64,7 +64,7 @@ export function useRacquetCatalogue(data: Dashboard | null, specs: Record<string
 
   return {
     headSizeFilter, setHeadSizeFilter, weightFilter, setWeightFilter, patternFilter, setPatternFilter, sort, setSort, setVisibleCount,
-    availableHeadSizes, featuredModelKeys, visibleFeaturedModelKeys, suggestedModelKeys, saleOffers,
+    availableHeadSizes, featuredModelKeys, visibleFeaturedModelKeys, brandPickKeys, saleOffers,
     resetPaging: () => setVisibleCount(cataloguePageSize),
     clearFilters: () => {
       setHeadSizeFilter("all");
@@ -93,19 +93,20 @@ export type RacquetCardContext = {
   onOpenRacquet: (modelKey: string) => void;
 };
 
-export function RacquetBrowser({ catalogue, cards, modelFetch, onGripSizeChange }: {
+export function RacquetBrowser({ catalogue, cards, modelFetch, onBrandChange, onGripSizeChange }: {
   catalogue: RacquetCatalogueState;
   cards: RacquetCardContext;
   modelFetch: { fetching: boolean; checking: boolean; message: string; onFetch: () => void };
+  onBrandChange: (brand: BrandViewKey) => void;
   onGripSizeChange: (gripSize: GripSize) => void;
 }) {
   const { data, loading, activeBrand } = cards;
-  const { featuredModelKeys, visibleFeaturedModelKeys, suggestedModelKeys, saleOffers, setVisibleCount } = catalogue;
+  const { featuredModelKeys, visibleFeaturedModelKeys, brandPickKeys, saleOffers, setVisibleCount } = catalogue;
   // The full racquet list loads the next page as the visitor nears its end;
   // the "Show 24 more" button stays as a fallback.
   const moreButton = useRef<HTMLButtonElement>(null);
   const shownCount = visibleFeaturedModelKeys.length;
-  const hasMore = activeBrand === "catalogue" && shownCount < featuredModelKeys.length;
+  const hasMore = activeBrand !== "all" && shownCount < featuredModelKeys.length;
   useEffect(() => {
     const button = moreButton.current;
     if (!hasMore || !button || typeof IntersectionObserver === "undefined") return;
@@ -116,29 +117,17 @@ export function RacquetBrowser({ catalogue, cards, modelFetch, onGripSizeChange 
     return () => observer.disconnect();
   }, [hasMore, shownCount, setVisibleCount]);
   return <>
-    {activeBrand === "catalogue" && <CatalogueControls catalogue={catalogue} data={data} modelFetch={modelFetch} onGripSizeChange={onGripSizeChange} />}
+    {activeBrand !== "all" && <CatalogueControls catalogue={catalogue} data={data} activeBrand={activeBrand} onBrandChange={onBrandChange} modelFetch={modelFetch} onGripSizeChange={onGripSizeChange} />}
 
     <div className="model-grid">
-      {visibleFeaturedModelKeys.map((modelKey, index) => <ModelCard modelKey={modelKey} index={index} featured={activeBrand !== "all" && activeBrand !== "catalogue"} cards={cards} key={`${modelKey}-${index}`} />)}
+      {visibleFeaturedModelKeys.map((modelKey, index) => <ModelCard modelKey={modelKey} index={index} featured={brandPickKeys.includes(modelKey)} cards={cards} key={`${modelKey}-${index}`} />)}
     </div>
     {hasMore && (
       <button ref={moreButton} className="catalogue-more" onClick={() => catalogue.setVisibleCount((count) => count + cataloguePageSize)}>
-        Show 24 more <span>{visibleFeaturedModelKeys.length} of {featuredModelKeys.length} shown</span>
+        Show {Math.min(cataloguePageSize, featuredModelKeys.length - shownCount)} more <span>{visibleFeaturedModelKeys.length} of {featuredModelKeys.length} shown</span>
       </button>
     )}
-    {!loading && featuredModelKeys.length === 0 && suggestedModelKeys.length === 0 && <p className="catalogue-empty">{activeBrand === "catalogue" ? "No market racquets match those specs. Try clearing a filter." : "No racquets are available in this section right now."}</p>}
-
-    {activeBrand !== "all" && activeBrand !== "catalogue" && suggestedModelKeys.length > 0 && (
-      <section className="brand-suggestions">
-        <div className="sale-heading">
-          <div><p className="eyebrow">MORE FROM {activeBrand.toUpperCase()}</p><h2>Other suggestions.</h2></div>
-          <span className="sale-note">Tracked across enabled retailers</span>
-        </div>
-        <div className="suggestion-grid">
-          {suggestedModelKeys.map((modelKey) => <SuggestionCard modelKey={modelKey} cards={cards} key={modelKey} />)}
-        </div>
-      </section>
-    )}
+    {!loading && featuredModelKeys.length === 0 && <p className="catalogue-empty">{activeBrand !== "all" ? "No market racquets match those specs. Try clearing a filter." : "No racquets are available in this section right now."}</p>}
 
     {activeBrand !== "catalogue" && !nonRacquetViews.includes(activeBrand) && <SaleRack
       key={activeBrand}
@@ -151,9 +140,11 @@ export function RacquetBrowser({ catalogue, cards, modelFetch, onGripSizeChange 
   </>;
 }
 
-function CatalogueControls({ catalogue, data, modelFetch, onGripSizeChange }: {
+function CatalogueControls({ catalogue, data, activeBrand, modelFetch, onBrandChange, onGripSizeChange }: {
   catalogue: RacquetCatalogueState;
   data: Dashboard | null;
+  activeBrand: BrandViewKey;
+  onBrandChange: (brand: BrandViewKey) => void;
   modelFetch: { fetching: boolean; checking: boolean; message: string; onFetch: () => void };
   onGripSizeChange: (gripSize: GripSize) => void;
 }) {
@@ -165,6 +156,9 @@ function CatalogueControls({ catalogue, data, modelFetch, onGripSizeChange }: {
         <span className="settings-label">FIND YOUR SPEC</span>
         <strong>{resultCount} {resultCount === 1 ? "racquet" : "racquets"}</strong>
       </div>
+      <label><span>Brand</span><select id="catalogue-brand" value={activeBrand} onChange={(event) => { onBrandChange(event.target.value as BrandViewKey); resetPaging(); }}>
+        <option value="catalogue">All brands</option>{alphabeticalBrandList.map((brand) => <option value={brand} key={brand}>{brand}</option>)}
+      </select></label>
       <label><span>Head size</span><select value={headSizeFilter} onChange={(event) => { catalogue.setHeadSizeFilter(event.target.value as HeadSizeFilter); resetPaging(); }}>
         <option value="all">Any head size</option>{catalogue.availableHeadSizes.map((size) => <option value={String(size)} key={`head-${size}`}>{size} in²</option>)}
       </select></label>
@@ -187,7 +181,7 @@ function CatalogueControls({ catalogue, data, modelFetch, onGripSizeChange }: {
         <span className={modelFetch.fetching ? "spin" : ""} aria-hidden="true">+</span>
         {modelFetch.fetching ? "Fetching models..." : "Fetch new models"}
       </button>}
-      {(headSizeFilter !== "all" || weightFilter !== "all" || patternFilter !== "all" || sort !== "featured") && <button className="clear-catalogue" onClick={catalogue.clearFilters}>Clear</button>}
+      {(activeBrand !== "catalogue" || headSizeFilter !== "all" || weightFilter !== "all" || patternFilter !== "all" || sort !== "featured") && <button className="clear-catalogue" onClick={() => { onBrandChange("catalogue"); catalogue.clearFilters(); }}>Clear</button>}
       {modelFetch.message && <p className="model-fetch-status" aria-live="polite">{modelFetch.message}</p>}
       {sort === "availability" && <p className="catalogue-sort-note">Ranks distinct Canadian retailers with an in-stock listing. Comparable unit-sales totals are not publicly reported.</p>}
       {sort === "tour-presence" && <p className="catalogue-sort-note">Ranks manufacturer-reported professional representation for each endorsed racquet line.</p>}
@@ -220,7 +214,7 @@ function ModelCard({ modelKey, index, featured, cards }: { modelKey: string; ind
   return (
     <article className={`model-card ${accents[modelKey] ?? "blue"}`} style={{ "--delay": `${index * 70}ms` } as React.CSSProperties}>
       <div className="card-top">
-        <span className="model-number">{featured && activeBrand !== "all" ? "FEATURED" : String(index + 1).padStart(2, "0")}</span>
+        <span className="model-number">{featured ? "FEATURED" : String(index + 1).padStart(2, "0")}</span>
         <div className="card-controls">
           <button className={`compare-toggle ${selected ? "selected" : ""}`} disabled={compareFull} onClick={() => cards.onToggleCompare(modelKey)}>{selected ? "✓ Compare" : "+ Compare"}</button>
           <span className={`deal-pill ${belowTarget ? "hit" : preorder ? "preorder" : release?.releaseStatus === "new" ? "new-release" : ""}`}>{belowTarget ? "Target hit" : releaseLabel ?? "Watching"}</span>
@@ -257,21 +251,6 @@ function ModelCard({ modelKey, index, featured, cards }: { modelKey: string; ind
       {available.length > 0 && <button className="all-retailers-button" onClick={() => cards.onShowRetailers(modelKey)}>
         <span>Compare every store</span><strong>{available.length} {available.length === 1 ? "store" : "stores"}</strong><i aria-hidden="true">→</i>
       </button>}
-    </article>
-  );
-}
-
-function SuggestionCard({ modelKey, cards }: { modelKey: string; cards: RacquetCardContext }) {
-  const { data, specs, compareKeys } = cards;
-  const best = (data?.offers ?? [])
-    .filter((offer) => offer.modelKey === modelKey && offer.inStock && offer.currentPrice !== null)
-    .sort((a, b) => (a.currentPrice ?? Infinity) - (b.currentPrice ?? Infinity))[0];
-  const selected = compareKeys.includes(modelKey);
-  return (
-    <article className="suggestion-card">
-      <RacquetImage modelKey={modelKey} spec={specs[modelKey]} className="suggestion-image" width={66} height={88} alt={`${data?.modelNames[modelKey] ?? modelKey} racquet`} onPreview={cards.onOpenRacquet} action="details" />
-      <div><span>{modelBrand(modelKey)}</span><strong><RacquetName modelKey={modelKey} name={data?.modelNames[modelKey] ?? modelKey} onOpen={cards.onOpenRacquet} /></strong><small>{best?.currentPrice != null ? `From ${money.format(best.currentPrice)}` : "Watching for stock"}</small><PatternBadge pattern={specs[modelKey]?.pattern} compact /></div>
-      <button className={`compare-toggle ${selected ? "selected" : ""}`} disabled={compareKeys.length >= maxCompareFrames && !selected} onClick={() => cards.onToggleCompare(modelKey)}>{selected ? "✓ Added" : "+ Compare"}</button>
     </article>
   );
 }

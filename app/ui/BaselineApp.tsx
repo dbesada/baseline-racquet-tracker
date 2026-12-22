@@ -8,7 +8,6 @@ import {
   applyPublicPreferences,
   publicPreferencesFromDashboard,
   brandList,
-  alphabeticalBrandList,
   maxCompareFrames,
   gripLabel,
   gripOptions,
@@ -656,13 +655,6 @@ export function BaselineApp() {
             <button className={activeBrand === "guide" ? "active" : ""} aria-pressed={activeBrand === "guide"} onClick={() => setActiveBrand("guide")}>Racquet guide</button>
             <button className={activeBrand === "string-guide" ? "active" : ""} aria-pressed={activeBrand === "string-guide"} onClick={() => setActiveBrand("string-guide")}>String guide</button>
           </nav>}
-          {racquetBrandActive && <label className="racquet-brand-picker">
-            <span>Brand</span>
-            <select value={activeBrand} onChange={(event) => { setActiveBrand(event.target.value as BrandViewKey); catalogue.resetPaging(); }} aria-label="Choose a racquet brand">
-              <option value="catalogue">All brands</option>
-              {alphabeticalBrandList.map((brand) => <option value={brand} key={brand}>{brand}</option>)}
-            </select>
-          </label>}
         </div>
         <SourceHealth data={data} />
         <div className="section-heading">
@@ -685,6 +677,7 @@ export function BaselineApp() {
             catalogue={catalogue}
             cards={racquetCards}
             modelFetch={{ fetching: modelFetching, checking, message: modelFetchMessage, onFetch: fetchNewModels }}
+            onBrandChange={setActiveBrand}
             onGripSizeChange={changeGripSize}
           />}
       </section>
