@@ -2,7 +2,8 @@
 
 -- Every listing a visitor can open through /go/<id>, written by the GitHub
 -- price check. The URL is already the affiliate link when one applies.
--- Rows not seen for 7 days are removed, like the NAS relay's memory of offers.
+-- seen_at is refreshed once a day; rows not seen for 8 days are removed, so a
+-- link keeps working for at least a week after its listing goes.
 CREATE TABLE IF NOT EXISTS offers (
   id TEXT PRIMARY KEY,
   url TEXT NOT NULL,
