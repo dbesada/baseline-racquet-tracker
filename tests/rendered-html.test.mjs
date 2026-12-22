@@ -262,7 +262,11 @@ test("ships the finished Baseline tracker and its price API", async () => {
   assert.match(relay, /content-encoding/);
   assert.match(relay, /optimized-v\\d\+/);
   assert.match(relay, /max-age=31536000, immutable/);
-  assert.match(ui, /activeBrand === "catalogue" && <CatalogueControls/);
+  // Brand is one of the Find Your Spec filters, and the bar stays when a brand is picked.
+  assert.match(ui, /activeBrand !== "all" && <CatalogueControls/);
+  assert.match(ui, /FIND YOUR SPEC[\s\S]{0,400}<span>Brand<\/span><select id="catalogue-brand"/);
+  assert.match(ui, /filterModelKeys\(\[\.\.\.new Set\(\[\.\.\.brandPickKeys, \.\.\.brandModelKeys\]\)\]\)/);
+  assert.doesNotMatch(ui, /racquet-brand-picker|SuggestionCard/);
   assert.match(ui, /const cataloguePageSize = 24/);
   assert.match(ui, /Show 24 more/);
   assert.doesNotMatch(ui, /CATALOGUE VIEW/);
