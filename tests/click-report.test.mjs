@@ -47,12 +47,12 @@ test("retailers beyond the top 15 are grouped as Other", () => {
 
 test("minutes with more clicks than people could make are left out", () => {
   const rows = [
-    ...Array.from({ length: 31 }, (_, index) => ({ ts: `2026-12-05T19:55:${String(index).padStart(2, "0")}.000Z`, retailer: "Crawled" })),
-    ...Array.from({ length: 30 }, (_, index) => ({ ts: `2026-12-05T19:58:${String(index).padStart(2, "0")}.000Z`, retailer: "Busy" })),
+    ...Array.from({ length: 61 }, (_, index) => ({ ts: `2026-12-05T19:55:00.${String(index).padStart(3, "0")}Z`, retailer: "Crawled" })),
+    ...Array.from({ length: 60 }, (_, index) => ({ ts: `2026-12-05T19:58:${String(index).padStart(2, "0")}.000Z`, retailer: "Busy" })),
     { ts: "2026-12-06T10:00:00.000Z", retailer: "ATR Sports" },
   ];
-  const { clicks, left } = withoutBursts(rows);
-  assert.equal(left, 31);
+  const { clicks, bursts } = withoutBursts(rows);
+  assert.equal(bursts.length, 61);
   assert.deepEqual([...new Set(clicks.map((row) => row.retailer))], ["Busy", "ATR Sports"]);
 });
 

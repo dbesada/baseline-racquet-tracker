@@ -115,7 +115,10 @@ async function handleAdminAnalytics(request, env) {
     env.DB.prepare("SELECT ts, retailer, network, kind, model FROM clicks WHERE ts >= ?1").bind(new Date(Date.now() - Math.max(60, 2 * days) * 24 * 60 * 60 * 1000).toISOString()).all(),
     env.DATA.get("operations.json", { type: "json" }),
   ]);
-  const { clicks, left: automatedClicks } = withoutBursts(allClicks);
+  const { clicks, bursts } = withoutBursts(allClicks);
+  // Only those of the reported days, which are UTC days like the counts.
+  const firstDay = new Date(Date.now() - (days - 1) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const automatedClicks = bursts.filter((row) => row.ts >= firstDay).length;
   const analytics = { version: 2, startedAt: rows.reduce((first, row) => (row.day < first ? row.day : first), new Date().toISOString().slice(0, 10)), days: {} };
   for (const row of rows) {
     const bucket = analytics.days[row.day] ??= { events: {}, details: {} };

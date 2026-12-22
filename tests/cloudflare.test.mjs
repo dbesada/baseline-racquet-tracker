@@ -82,6 +82,7 @@ test("only people on the public site are counted: not the admin site, hosting ne
   for (const network of ["Google LLC", "Google Cloud", "Amazon.com, Inc.", "Microsoft Corporation", "Meta Platforms Ireland Limited", "OVH SAS", "Hetzner Online GmbH"]) assert.equal(await counted({ network }), false, network);
   assert.equal(await counted({ host: "baseline.besada.net" }), false);
   assert.equal(await counted({ browserHeaders: false }), false);
+  assert.equal(await counted({ agent: chrome.replace("159", "91"), browserHeaders: false }), false);
   assert.equal(await counted({ agent: "node" }), false);
 });
 
