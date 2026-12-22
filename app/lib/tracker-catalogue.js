@@ -9,8 +9,8 @@ export const feeds = [
   {
     key: "atr-sports",
     name: "ATR Sports",
-    origin: "https://atrsports.com/en-ca",
-    url: "https://atrsports.com/en-ca/collections/tennis-racquets/products.json?limit=250",
+    origin: "https://atrsports.com",
+    url: "https://atrsports.com/collections/tennis-racquets/products.json?limit=250",
   },
   {
     key: "just-tennis",

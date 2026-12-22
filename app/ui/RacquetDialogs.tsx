@@ -82,13 +82,16 @@ export function RetailerDialog({ modelKey, data, offers, spec, tab, compared, co
   const modelName = data?.modelNames[modelKey] ?? modelKey;
   const target = data?.targets[modelKey] ?? 0;
   const validation = validationPresentation(data?.specValidation?.[modelKey]);
+  // Price history and alerts follow one grip; say so when the visitor picked another.
+  const pricedGrip = data?.pricedGripSize ?? "L3";
+  const otherGrip = data && data.gripSize !== pricedGrip ? pricedGrip : undefined;
   return (
     <div className="retailer-modal-backdrop" role="presentation" onMouseDown={closeOnBackdrop(onClose)}>
       <section className="retailer-modal" role="dialog" aria-modal="true" aria-labelledby="retailer-modal-title">
         <div className="retailer-modal-head">
           <div className="retailer-modal-identity">
             <RacquetImage modelKey={modelKey} spec={spec} className="retailer-modal-thumb" width={72} height={98} alt={`${modelName} racquet`} onPreview={onPreviewImage} />
-             <div><span>{modelBrand(modelKey)} · {data?.gripSize ?? "L3"}</span><h2 id="retailer-modal-title">{modelName}</h2><PatternBadge pattern={spec?.pattern} /><p>{offers.length ? `${offers.length} verified ${offers.length === 1 ? "retailer" : "retailers"}, ranked by price` : "No verified in-stock retailer right now"}</p><AffiliateNote show={hasAffiliateLinks(data)} /></div>
+             <div><span>{modelBrand(modelKey)} · {data?.gripSize ?? "L3"}</span><h2 id="retailer-modal-title">{modelName}</h2><PatternBadge pattern={spec?.pattern} /><p>{offers.length ? `${offers.length} verified ${offers.length === 1 ? "retailer" : "retailers"}, ranked by price` : data?.gripsElsewhere?.[modelKey]?.length ? `Not in stock in ${data.gripSize} right now. Available in ${data.gripsElsewhere[modelKey].join(", ")}.` : "No verified in-stock retailer right now"}</p><AffiliateNote show={hasAffiliateLinks(data)} /></div>
           </div>
           <button className="retailer-modal-close" onClick={onClose} aria-label="Close racquet details">×</button>
         </div>
@@ -103,7 +106,7 @@ export function RetailerDialog({ modelKey, data, offers, spec, tab, compared, co
             <button className={`racquet-dialog-compare ${compared ? "on" : ""}`} disabled={!compared && compareFull} onClick={() => onToggleCompare(modelKey)}>{compared ? "✓ In comparison" : compareFull ? "Comparison full" : "+ Compare"}</button>
           </div>
         </div>
-        <PriceAlertControl modelKey={modelKey} target={target} onSaved={onAlertSaved} />
+        <PriceAlertControl modelKey={modelKey} target={target} followsGrip={otherGrip} onSaved={onAlertSaved} />
         <div id="racquet-panel" role="tabpanel" aria-labelledby={tab === "specs" ? "racquet-tab-specs" : "racquet-tab-retailers"}>
         {tab === "specs" ? <>
           <PlayerFit spec={spec} />
@@ -128,7 +131,7 @@ export function RetailerDialog({ modelKey, data, offers, spec, tab, compared, co
           <div><span>Your target</span><strong>{money.format(target)}</strong></div>
           <div><span>Price spread</span><strong>{offers.length > 1 ? money.format((offers.at(-1)?.currentPrice ?? 0) - (offers[0]?.currentPrice ?? 0)) : "—"}</strong></div>
         </div>
-        <PriceHistory modelKey={modelKey} currentPrice={offers[0]?.currentPrice ?? null} />
+        <PriceHistory modelKey={modelKey} currentPrice={otherGrip ? null : offers[0]?.currentPrice ?? null} followsGrip={otherGrip} />
         <div className="retailer-modal-list">
           {offers.map((offer, index) => {
             const delta = (offer.currentPrice ?? 0) - target;

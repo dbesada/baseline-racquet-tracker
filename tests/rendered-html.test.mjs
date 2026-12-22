@@ -116,7 +116,7 @@ test("ships the finished Baseline tracker and its price API", async () => {
   assert.match(monitor, /tenniszon[.]com\/collections\/racquet-sale\/products[.]json/);
   assert.match(monitor, /racketsandrunners[.]ca\/collections\/adult-tennis-rackets\/products[.]json/);
   assert.match(monitor, /const productName = `\$\{product[.]vendor/);
-  assert.match(monitor, /\(\?:l\|g\|grip/);
+  assert.match(monitor, /gripSizesIn\(value\)\.includes\(gripSize\)/);
   assert.match(monitor, /fetchShopifyCatalogs/);
   assert.match(monitor, /new Map\(catalogues[.]flat\(\)[.]map/);
   assert.match(monitor, /for \(let page = 1; page <= 4; page \+= 1\)/);

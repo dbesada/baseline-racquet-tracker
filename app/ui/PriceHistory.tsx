@@ -11,7 +11,8 @@ const shortDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateStrin
 // A racquet's daily lowest Canadian price (from /api/history on Cloudflare),
 // with the 30-day low and whether today's price is a good one. Shows nothing
 // where the history route does not exist or there is too little history.
-export function PriceHistory({ modelKey, currentPrice }: { modelKey: string; currentPrice: number | null }) {
+// `followsGrip`: the grip the history is for, when it is not the visitor's.
+export function PriceHistory({ modelKey, currentPrice, followsGrip }: { modelKey: string; currentPrice: number | null; followsGrip?: string }) {
   const [points, setPoints] = useState<Point[] | null>(null);
 
   useEffect(() => {
@@ -41,6 +42,6 @@ export function PriceHistory({ modelKey, currentPrice }: { modelKey: string; cur
       <span>Low {money.format(Math.min(...lows))} · High {money.format(Math.max(...lows))}</span>
       <span>{shortDay(points.at(-1)!.day)}</span>
     </div>
-    {summary && <p>{summary.coversMonth ? "30-day low" : "Lowest so far"} {money.format(summary.low30)} on {shortDay(summary.low30Day)}{summary.aboveUsual ? `; usually about ${money.format(summary.median30)}` : ""}. Tracked since {shortDay(summary.since)}.</p>}
+    {summary && <p>{summary.coversMonth ? "30-day low" : "Lowest so far"} {money.format(summary.low30)} on {shortDay(summary.low30Day)}{summary.aboveUsual ? `; usually about ${money.format(summary.median30)}` : ""}. Tracked since {shortDay(summary.since)}.{followsGrip ? ` These are ${followsGrip} prices.` : ""}</p>}
   </section>;
 }

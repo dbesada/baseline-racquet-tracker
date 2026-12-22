@@ -53,7 +53,7 @@ const todaysLows = freshBestPrices(state);
 const history = new Map();
 for (const row of historyRows) {
   const low = Number(row.low);
-  if (typeof row.model_key !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(row.day ?? "") || !Number.isFinite(low)) continue;
+  if (typeof row.model_key !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(row.day ?? "") || !(low > 0)) continue;
   if (!history.has(row.model_key)) history.set(row.model_key, new Map());
   history.get(row.model_key).set(row.day, low);
 }
@@ -79,7 +79,7 @@ const add = (offer, kind) => {
   const { model } = clickDetails(offer, kind);
   links.set(offer.id, `(${[offer.id, link.url, offer.store ?? "Unknown", link.network, kind, model, seenAt].map(sql).join(", ")})`);
 };
-for (const offer of Object.values(state.offers ?? {})) add(offer, offer?.modelKey === "other-sale" ? "sale" : "racquet");
+for (const offer of [...Object.values(state.offers ?? {}), ...(state.otherGripOffers ?? [])]) add(offer, offer?.modelKey === "other-sale" ? "sale" : "racquet");
 for (const list of offerLists) for (const offer of Array.isArray(state[list]) ? state[list] : []) add(offer, listKinds[list]);
 const rows = [...links.values()];
 

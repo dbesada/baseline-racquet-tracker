@@ -246,7 +246,7 @@ function ModelCard({ modelKey, index, featured, cards }: { modelKey: string; ind
             <span className="rank">{offerIndex + 1}</span><span className="store"><strong>{offer.store}</strong><small>{offer.sourceState === "stale" ? `Last verified ${relativeTime(offer.lastChecked)}` : offer.gripSizes.length ? `${offer.gripSizes.length} grip sizes` : "Check grip sizes"}</small></span>
             <span className="offer-price"><strong>{money.format(offer.currentPrice ?? 0)}</strong>{dropped && <small>↓ {money.format((offer.previousPrice ?? 0) - (offer.currentPrice ?? 0))}</small>}</span><span className="arrow" aria-hidden="true">↗</span>
           </a>;
-        }) : <p className="empty">{preorder ? "No Canadian pre-order match found yet. Baseline will keep checking." : "No in-stock match found today."}</p>}
+        }) : <p className="empty">{preorder ? "No Canadian pre-order match found yet. Baseline will keep checking." : data?.gripsElsewhere?.[modelKey]?.length ? `Not in stock in ${data.gripSize} right now. Available in ${data.gripsElsewhere[modelKey].join(", ")}.` : "No in-stock match found today."}</p>}
       </div>
       {available.length > 0 && <button className="all-retailers-button" onClick={() => cards.onShowRetailers(modelKey)}>
         <span>Compare every store</span><strong>{available.length} {available.length === 1 ? "store" : "stores"}</strong><i aria-hidden="true">→</i>

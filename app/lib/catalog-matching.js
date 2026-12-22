@@ -35,6 +35,11 @@ export function hasStringPattern(evidence, mains, crosses) {
 const modelYearAliases = {
   "pure-drive-100": ["2025", "2026"], // the 2026 Wimbledon edition of the 2025 frame
   "ezone-100": ["2025", "2026"], // the 8th generation, listed by some stores as 2026
+  // Models whose display name has no year.
+  "ezone-98-tour": ["2025", "2026"], "ezone-100sl": ["2025", "2026"], "ezone-105": ["2025", "2026"], "ezone-alpha": ["2025", "2026"],
+  "vcore-95": ["2026"], "vcore-98-tour": ["2026"], "vcore-100": ["2026"], "vcore-100d": ["2026"],
+  "vcore-alpha": ["2026"], "vcore-ace": ["2026"], "vcore-play": ["2026"],
+  "instinct-mp": ["2025"],
 };
 
 function yearsIn(text) {
@@ -47,15 +52,56 @@ export function namesOtherYear(title, modelKey) {
   return modelYears.length > 0 && listingYears.length > 0 && !listingYears.some((year) => modelYears.includes(year));
 }
 
+// Many stores name the generation instead of the year ("7th Gen", "Gen 9",
+// "v10"). Read from the model's display name, or from here when the name has none.
+const modelGenerations = {
+  "ezone-98": 8, "ezone-98l": 8, "ezone-98-tour": 8, "ezone-98-plus": 8, "ezone-100": 8, "ezone-100l": 8, "ezone-100-plus": 8, "ezone-105": 8,
+  "vcore-95": 8, "vcore-98": 8, "vcore-98l": 8, "vcore-98-tour": 8, "vcore-98-plus": 8, "vcore-100d": 8, "vcore-100l": 8, "vcore-100-plus": 8,
+  "pure-drive-98": 11, "pure-drive-100": 11, "pure-drive-plus": 11, "pure-drive-2021": 10, "pure-aero-2023": 8,
+  "pure-strike-97": 4, "pure-strike-98": 4, "pure-strike-98-18x20": 4, "pure-strike-100": 4, "pure-strike-100-16x20": 4,
+};
+
+// Yonex sells each generation in its own colours, which some titles give
+// instead of the generation.
+const generationColours = [
+  [/\bezone\b/, [[/\bdeep blue\b/, 6], [/\bsky blue\b|\baqua\b/, 7], [/\bblast blue\b|\be[sx]presso\b/, 8]]],
+  [/\bvcore\b/, [[/\btango red\b/, 6], [/\bsand beige\b|\bscarlet\b/, 7], [/\bruby red\b/, 8]]],
+];
+
+function generationsIn(text) {
+  const value = String(text).toLowerCase().replace(/(\bv\s?\d{1,2})\.0\b/g, "$1").replace(/[^a-z0-9]+/g, " ").trim();
+  const patterns = [/\b(\d{1,2})(?:st|nd|rd|th) gen(?:eration)?\b/g, /\bgen(?:eration)? ?(\d{1,2})\b/g, /\bv ?(\d{1,2})\b/g, /\b0([5-9]) ?(?:ezone|vcore)\b/g];
+  const named = patterns.flatMap((pattern) => [...value.matchAll(pattern)].map((match) => Number(match[1])));
+  if (named.length) return named;
+  const colours = generationColours.find(([line]) => line.test(value))?.[1] ?? [];
+  return colours.filter(([colour]) => colour.test(value)).map(([, generation]) => generation);
+}
+
+// Like namesOtherYear: a listing that names a different generation is left
+// unmatched, and one that names none still matches.
+export function namesOtherGeneration(title, modelKey) {
+  const known = modelGenerations[modelKey];
+  const modelGenerationList = known ? [known] : generationsIn(modelNames[modelKey] ?? "");
+  const listingGenerations = generationsIn(title);
+  return modelGenerationList.length > 0 && listingGenerations.length > 0
+    && !listingGenerations.some((generation) => modelGenerationList.includes(generation));
+}
+
 export function classify(title) {
   const codeMatch = manufacturerModelKey(title);
-  if (codeMatch) return codeMatch;
+  if (codeMatch) return namesOtherGeneration(title, codeMatch) ? null : codeMatch;
   const modelKey = classifyByName(title);
-  return modelKey && namesOtherYear(title, modelKey) ? null : modelKey;
+  return modelKey && (namesOtherYear(title, modelKey) || namesOtherGeneration(title, modelKey)) ? null : modelKey;
+}
+
+// "Pure Drive+", "Pure Drive +" or "Pure Drive Plus", but not a racquet sold
+// "+ Backpack".
+function isPlusModel(raw, line) {
+  return new RegExp(`${line}\\s*(?:plus\\b|\\+)(?!\\s*(?:\\d+\\s+)?(?:free|bonus|backpack|bag|strings?|balls?|cover|keychain|cap|hat|dampeners?|overgrips?|grips?)\\b)`).test(raw);
 }
 
 // For a whole product page, where a copyright line or a related product can
-// mention another year: the model rules without the year check.
+// mention another year: the model rules without the year and generation checks.
 export function classifyPageText(text) {
   return manufacturerModelKey(text) ?? classifyByName(text);
 }
@@ -63,13 +109,15 @@ export function classifyPageText(text) {
 function classifyByName(title) {
   const raw = title.toLowerCase();
   const value = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  if (/\b(demo|used|grommet|junior|jr)\b/.test(value)) return null;
+  if (/\b(demo|used|grommet|junior|jr|matched pair)\b/.test(value)) return null;
   if (/dunlop cx 200 tour/.test(value) && hasStringPattern(raw, 18, 20)) return "dunlop-cx-200-tour-18x20";
   if (/dunlop cx 200 tour/.test(value)) return "dunlop-cx-200-tour-16x19";
   if (/dunlop cx 400 tour/.test(value)) return "dunlop-cx-400-tour";
   if (/dunlop cx 400/.test(value)) return "dunlop-cx-400";
-  if (/dunlop cx 200/.test(value)) return "dunlop-cx-200";
-  if (/dunlop fx 500 lite/.test(value)) return "dunlop-fx-500-lite-2026";
+  // The CX 200 OS (105 in²), LS (290 g) and 18x20 are different frames.
+  if (/dunlop cx 200/.test(value)) return /\b(?:os|ls)\b/.test(value) || hasStringPattern(raw, 18, 20) ? null : "dunlop-cx-200";
+  // Older FX 500 Lites are still sold, often without a year.
+  if (/dunlop fx 500 lite\b.*\b2026\b/.test(value)) return "dunlop-fx-500-lite-2026";
   if (/prince vortex 100/.test(value) && /310\s*g/.test(value)) return "prince-vortex-100-310";
   if (/prince vortex 100/.test(value) && /300\s*g/.test(value)) return "prince-vortex-100-300";
   if (/prince.*(?:ats textreme )?tour 100p/.test(value)) return "prince-tour-100p-305";
@@ -100,10 +148,11 @@ function classifyByName(title) {
   if (/ezone 98l\b|ezone 98 l\b/.test(value)) return "ezone-98l";
   if (/ezone 100l\b|ezone 100 l\b/.test(value)) return "ezone-100l";
   if (/ezone 100sl\b|ezone 100 sl\b/.test(value)) return "ezone-100sl";
-  if (/ezone alpha\b/.test(value)) return "ezone-alpha";
+  if (/ezone(?: \d{2,3})? alpha\b/.test(value)) return "ezone-alpha";
   if (/vcore 98l\b|vcore 98 l\b/.test(value)) return "vcore-98l";
   if (/vcore 100l\b|vcore 100 l\b/.test(value)) return "vcore-100l";
-  if (/vcore alpha\b/.test(value)) return "vcore-alpha";
+  if (/vcore(?: \d{2,3})? alpha\b/.test(value)) return "vcore-alpha";
+  if (/vcore ace 98\b/.test(value)) return null; // the older 98 in² frame
   if (/vcore ace\b/.test(value)) return "vcore-ace";
   if (/vcore play\b/.test(value)) return "vcore-play";
   if (/pure drive team\b.*\b(?:2025|gen ?11)\b/.test(value)) return "pure-drive-team-2025";
@@ -135,7 +184,7 @@ function classifyByName(title) {
   if (/extreme mp l\b.*\b2026\b/.test(value)) return "extreme-mp-l-2026";
   if (/extreme team\b.*\b2026\b/.test(value)) return "extreme-team-2026";
   if (/extreme elite\b.*\b2026\b/.test(value)) return "extreme-elite-2026";
-  if (/boom mp ul\b.*\b2026\b/.test(value)) return "boom-mp-ul-2026";
+  if (/boom mp ul\b/.test(value)) return "boom-mp-ul-2026";
   if (/boom mp l\b.*\b2026\b/.test(value)) return "boom-mp-l-2026";
   if (/boom mp l neon\b/.test(value)) return "boom-mp-l-2026";
   if (/boom team\b.*\b2026\b/.test(value)) return "boom-team-2026";
@@ -181,18 +230,20 @@ function classifyByName(title) {
   if (/pro staff x\b/.test(value)) return "pro-staff-x";
   if (/pro staff rf ?97\b.*\bv13\b|rf ?97\b.*\bv13\b/.test(value)) return "pro-staff-rf97-v13";
   if (/rf 01 pro\b/.test(value)) return "rf-01-pro";
+  if (/rf 01 futures?\b/.test(value)) return null;
   if (/rf 01\b/.test(value)) return "rf-01";
+  if (/shift 99 pro\b/.test(value)) return null;
   if (/shift 99\b/.test(value)) return "shift-99";
-  if (/ezone 98\b.*\b(?:7th gen|2022)\b|07ezone 98\b/.test(value)) return "ezone-98-2022";
   if (/ezone 98 tour\b/.test(value)) return "ezone-98-tour";
   if (/ezone 98\s*(?:plus|\+)/.test(raw) || /ezone 98 plus\b/.test(value)) return "ezone-98-plus";
+  if (/ezone 98\b.*\b(?:7th gen(?:eration)?|2022)\b|07 ?ezone 98\b/.test(value)) return "ezone-98-2022";
   if (/ezone 98\b/.test(value)) return "ezone-98";
   if (/ezone 105\b/.test(value)) return "ezone-105";
   if (/ezone 100\s*(?:plus|\+)/.test(raw) || /ezone 100 plus\b/.test(value)) return "ezone-100-plus";
   if (/ezone 100\b.*\b(?:8th gen|2025|2026|blast blue)\b/.test(value)) return "ezone-100";
-  if (/vcore 98\b.*\b(?:7th gen|2023)\b|07vcore 98\b/.test(value)) return "vcore-98-2023";
   if (/vcore 98 tour\b/.test(value)) return "vcore-98-tour";
   if (/vcore 98\s*(?:plus|\+)/.test(raw) || /vcore 98 plus\b/.test(value)) return "vcore-98-plus";
+  if (/vcore 98\b.*\b(?:7th gen(?:eration)?|2023)\b|07 ?vcore 98\b/.test(value)) return "vcore-98-2023";
   if (/vcore 95\b/.test(value)) return "vcore-95";
   if (/vcore 100d\b|vcore 100 d\b/.test(value)) return "vcore-100d";
   if (/vcore 100\s*(?:plus|\+)/.test(raw) || /vcore 100 plus\b/.test(value)) return "vcore-100-plus";
@@ -211,19 +262,19 @@ function classifyByName(title) {
   if (/pure aero rafa origin\b/.test(value)) return "pure-aero-rafa-origin";
   if (/pure aero rafa\b.*\b(?:2023|6th gen)\b/.test(value)) return "pure-aero-rafa-2023";
   if (/pure aero vs\b/.test(value)) return "pure-aero-vs";
-  if (/pure aero(?: 100)? (?:plus\b|\+)/.test(raw) || /pure aero plus\b/.test(value)) return "pure-aero-plus";
+  if (isPlusModel(raw, "pure aero(?: 100)?")) return "pure-aero-plus";
   if (/pure aero 98\b/.test(value)) return "pure-aero-98";
   if (/pure aero (?:s ?lite|super l(?:ite|ight))\b.*\b(?:2026|gen ?9|9th generation)\b/.test(value)) return "pure-aero-super-lite-2026";
   if (/pure aero(?: 100)?\b.*\b(?:2023|gen ?8|8th generation)\b/.test(value)) return "pure-aero-2023";
   if (/pure aero(?: 100)?\b.*\b(?:2026|gen ?9|9th generation)\b/.test(value)) return "pure-aero-100";
   if (/vcore 98\b/.test(value)) return "vcore-98";
   if (/vcore 100\b.*\b(?:8th gen|2026)\b/.test(value)) return "vcore-100";
-  if (/pure drive(?: 100)? (?:plus\b|\+)/.test(raw) || /pure drive plus\b/.test(value)) return "pure-drive-plus";
+  if (isPlusModel(raw, "pure drive(?: 100)?")) return "pure-drive-plus";
   if (/pure drive 98\b/.test(value)) return "pure-drive-98";
   if (/pure drive(?: 100)? wimbledon\b.*\b2026\b/.test(value)) return "pure-drive-100";
   if (/pure drive(?: 100)?\b.*\b(?:2021|gen ?10|10th generation)\b/.test(value)) return "pure-drive-2021";
   if (/pure drive(?: 100)?\b.*\b(?:2025|gen 11|generation 11)\b/.test(value)) return "pure-drive-100";
-  if (/pure strike 97\b/.test(value)) return "pure-strike-97";
+  if (/pure strike(?: carbon grey)? 97\b/.test(value)) return "pure-strike-97";
   if (/pure strike 100\b/.test(value) && hasStringPattern(raw, 16, 20)) return "pure-strike-100-16x20";
   if (/pure strike 100\b/.test(value)) return "pure-strike-100";
   if (/pure strike (?:103|vs)\b/.test(value)) return null;
@@ -235,6 +286,7 @@ function classifyByName(title) {
   if (/percept 97\b/.test(value)) return "percept-97";
   if (/speed pro 2024\b/.test(value)) return "speed-pro-2024";
   if (/speed mp 2024\b/.test(value)) return "speed-mp-2024";
+  if (/speed (?:mp|pro)\b.*\blegend\b/.test(value) && !/\b2026\b/.test(value)) return null; // a 2025 edition of the 2024 frame
   if (/speed tour\b/.test(value)) return "speed-tour";
   if (/speed mp\b/.test(value)) return "speed-mp";
   if (/gravity pro 2023\b/.test(value)) return "gravity-pro-2023";
@@ -253,6 +305,9 @@ function classifyByName(title) {
   if (/tempo 298\b/.test(value)) return "tempo-298";
   if (/tempo 285\b/.test(value)) return "tempo-285";
   if (/tf 40 315\b|tf40 315\b/.test(value)) return "tf40-315";
+  // The tracked TF40 305 is the V3 (2025). Stores still sell the version before
+  // it, without a version in the title, so an unlabelled one stays unmatched.
+  if (/tf ?40 305\b/.test(value) && !/\b(?:v ?3|2025|2026)\b/.test(value)) return null;
   if ((/tf 40 305\b|tf40 305\b/.test(value)) && hasStringPattern(raw, 18, 20)) return "tf40-305-18x20";
   if (/tf 40 305\b|tf40 305\b/.test(value)) return "tf40-305";
   if (/tf 40 290\b|tf40 290\b/.test(value)) return "tf40-290";

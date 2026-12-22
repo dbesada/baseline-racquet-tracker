@@ -27,7 +27,7 @@ export function bestPrices(state) {
   const fresh = new Map();
   const stale = new Map();
   for (const offer of Object.values(state?.offers ?? {})) {
-    if (!offer || offer.modelKey === "other-sale" || offer.inStock === false || !Number.isFinite(offer.price)) continue;
+    if (!offer || offer.modelKey === "other-sale" || offer.inStock === false || !(offer.price > 0)) continue;
     const best = offer.sourceState === "stale" ? stale : fresh;
     const current = best.get(offer.modelKey);
     if (!current || offer.price < current.price) best.set(offer.modelKey, { price: offer.price, store: offer.store });

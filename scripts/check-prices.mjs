@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { classify, classifyPageText, classifyUsed, isAccessory, parseAmazonPrice, decodeHtmlAttribute, productJsonLd, jsonLdOffer } from "../app/lib/catalog-matching.js";
+import { gripSizesIn, pricesByGrip } from "../app/lib/grip-size.js";
 import { defaultTargets, modelNames } from "../app/lib/racquet-catalogue.js";
 import { listingPhoto, pickRetailerPhotos } from "../app/lib/retailer-photos.js";
 
@@ -66,7 +67,7 @@ async function settleInPool(items, worker, concurrency = 6) {
 }
 
 const feeds = [
-  ["ATR Sports", "https://atrsports.com/en-ca", "https://atrsports.com/en-ca/collections/tennis-racquets/products.json?limit=250"],
+  ["ATR Sports", "https://atrsports.com", "https://atrsports.com/collections/tennis-racquets/products.json?limit=250"],
   ["Just Tennis", "https://www.justtennis.ca", "https://www.justtennis.ca/collections/racquets/products.json?limit=250"],
   ["Brown's Sports", "https://www.brownssports.ca", "https://www.brownssports.ca/collections/tennis-racquets/products.json?limit=250"],
   ["Tads Sporting Goods", "https://tadssportinggoods.ca", "https://tadssportinggoods.ca/collections/tennis-rackets/products.json?limit=250"],
@@ -157,7 +158,7 @@ async function fetchShopifyCatalogs(store, catalogUrl, timeoutMs = 20000) {
   return [...new Map(catalogues.flat().map((product) => [product.handle, product])).values()];
 }
 const stringFeeds = [
-  ["ATR Sports", "https://atrsports.com/en-ca", "https://atrsports.com/en-ca/collections/tennis-strings/products.json?limit=250"],
+  ["ATR Sports", "https://atrsports.com", "https://atrsports.com/collections/tennis-strings/products.json?limit=250"],
   ["Just Tennis", "https://www.justtennis.ca", "https://www.justtennis.ca/collections/string/products.json?limit=250"],
   ["Tads Sporting Goods", "https://tadssportinggoods.ca", "https://tadssportinggoods.ca/collections/tennis-strings/products.json?limit=250"],
   ["Merchant of Tennis", "https://www.merchantoftennis.com", "https://www.merchantoftennis.com/collections/strings/products.json?limit=250"],
@@ -178,9 +179,9 @@ const stringFeeds = [
   ["JJ Sports Specialist", "https://www.jjsports.ca", "https://www.jjsports.ca/collections/tennis-strings/products.json?limit=250"],
 ];
 const accessoryFeeds = [
-  ["ATR Sports", "https://atrsports.com/en-ca", "https://atrsports.com/en-ca/collections/accessories/products.json?limit=250"],
-  ["ATR Sports", "https://atrsports.com/en-ca", "https://atrsports.com/en-ca/collections/bags/products.json?limit=250"],
-  ["ATR Sports", "https://atrsports.com/en-ca", "https://atrsports.com/en-ca/collections/grommets/products.json?limit=250"],
+  ["ATR Sports", "https://atrsports.com", "https://atrsports.com/collections/accessories/products.json?limit=250"],
+  ["ATR Sports", "https://atrsports.com", "https://atrsports.com/collections/bags/products.json?limit=250"],
+  ["ATR Sports", "https://atrsports.com", "https://atrsports.com/collections/grommets/products.json?limit=250"],
   ["Just Tennis", "https://www.justtennis.ca", "https://www.justtennis.ca/collections/accessories/products.json?limit=250"],
   ["Just Tennis", "https://www.justtennis.ca", "https://www.justtennis.ca/collections/bags/products.json?limit=250"],
   ["Merchant of Tennis", "https://www.merchantoftennis.com", "https://www.merchantoftennis.com/collections/tennis-accessories/products.json?limit=250"],
@@ -213,7 +214,7 @@ const accessoryFeeds = [
   ["TennisNetPro", "https://tennisnetpro.com", "https://tennisnetpro.com/collections/bags/products.json?limit=250"],
 ];
 const ballFeeds = [
-  ["ATR Sports", "https://atrsports.com/en-ca", "https://atrsports.com/en-ca/collections/tennis-balls/products.json?limit=250"],
+  ["ATR Sports", "https://atrsports.com", "https://atrsports.com/collections/tennis-balls/products.json?limit=250"],
   ["Just Tennis", "https://www.justtennis.ca", "https://www.justtennis.ca/collections/balls/products.json?limit=250"],
   ["Merchant of Tennis", "https://www.merchantoftennis.com", "https://www.merchantoftennis.com/collections/tennis-balls/products.json?limit=250"],
   ["RaquetteVille", "https://raquetteville.ca", "https://raquetteville.ca/collections/tennis-balls/products.json?limit=250"],
@@ -280,12 +281,7 @@ const statePath = new URL("../.data/baseline-monitor.json", import.meta.url);
 const apifyFacebookCachePath = new URL("../.data/apify-facebook-used.json", import.meta.url);
 
 function matchesGripSize(value, gripSize) {
-  const normalized = value.toLowerCase().replaceAll("⅛", "1/8").replaceAll("¼", "1/4").replaceAll("⅜", "3/8").replaceAll("½", "1/2").replaceAll("⅝", "5/8");
-  const number = gripSize.slice(1);
-  return new RegExp(`(?:^|[^a-z0-9])(?:l|g|grip\\s*|size\\s*)${number}(?:$|[^0-9])`, "i").test(normalized)
-    || (gripSize === "L0"
-      ? /(?:^|[^0-9])4(?:[.]0)?\s*(?:in(?:ch(?:es)?)?|\")?(?:$|[^0-9/])/.test(normalized)
-      : normalized.includes(gripMeasurements[gripSize]));
+  return gripSizesIn(value).includes(gripSize);
 }
 
 function isGripThree(value) {
@@ -701,6 +697,10 @@ async function fetchAmazon(store, origin) {
   return mergeOffersById(offers);
 }
 
+// Listings that name no generation but whose photos show an older one (seen
+// Dec 21, 2026: the 2020 deep blue EZONE frames, not the current 8th generation).
+const olderListings = new Map([["Racquet Network", /\bezone 10[05](?:l|sl)?\b/i]]);
+
 async function fetchWooCommerce(store, origin, url) {
   const response = await fetch(url, {
     headers: { accept: "application/json", "user-agent": "BaselinePriceTracker/1.0 (+Canadian tennis price comparison)" },
@@ -709,7 +709,7 @@ async function fetchWooCommerce(store, origin, url) {
   if (!response.ok) throw new Error(`${store}: HTTP ${response.status}`);
   const products = await response.json();
   return products.flatMap((product) => {
-    const modelKey = classify(product.name) ?? "other-sale";
+    const modelKey = (olderListings.get(store)?.test(product.name) ? null : classify(product.name)) ?? "other-sale";
     if (modelKey === "other-sale" && isAccessory(product.name)) return [];
     const gripTerms = (product.attributes ?? [])
       .filter((attribute) => /grip/i.test(attribute.name))
@@ -1632,11 +1632,10 @@ async function fetchStore([store, origin, url, kind]) {
     const groups = new Map();
     for (const item of matchingVariants) groups.set(item.modelKey, [...(groups.get(item.modelKey) ?? []), item]);
     return [...groups].flatMap(([modelKey, group]) => {
-      const prices = group.map(({ variant }) => Number(variant.price)).filter(Number.isFinite);
-      if (!prices.length) return [];
+      const prices = pricesByGrip(group.map(({ variant, gripSizes }) => ({ price: Number(variant.price), compareAtPrice: Number(variant.compare_at_price), gripSizes })), targetGripSize);
+      if (!prices) return [];
       const saleVariants = group.filter(({ variant }) => Number(variant.compare_at_price) > Number(variant.price));
       if (modelKey === "other-sale" && !specialEditionName(productName) && saleVariants.length === 0) return [];
-      const comparePrices = group.map(({ variant }) => Number(variant.compare_at_price)).filter(Number.isFinite);
       const variantLabel = group[0]?.variant.title?.split(" / ")[0];
       const photo = listingPhoto(product, group[0]?.variant, origin, Boolean(specialEditionName(productName)));
       return [{
@@ -1644,8 +1643,7 @@ async function fetchStore([store, origin, url, kind]) {
       modelKey,
       store,
       title: groups.size > 1 && variantLabel ? `${product.title} — ${variantLabel}` : product.title,
-      price: Math.min(...prices),
-      compareAtPrice: comparePrices.length ? Math.min(...comparePrices) : null,
+      ...prices,
       url: `${origin}/products/${product.handle}`,
       specs: extractRacquetSpecs(`${productName} ${group.map(({ variant }) => `${variant.title ?? ""} ${variant.sku ?? ""}`).join(" ")} ${product.body_html ?? ""}`, store === "Babolat Canada" ? "Babolat official" : store, `${origin}/products/${product.handle}`),
       gripSizes: [...new Set(group.flatMap(({ gripSizes }) => gripSizes))],
@@ -1679,6 +1677,8 @@ function mergeFreshWithFallback(fresh, stale) {
 
 const previous = await readPrevious();
 for (const specs of [...Object.values(previous.racquetSpecs ?? {}), ...Object.values(previous.offers ?? {}).map((offer) => offer?.specs)]) repairRecommendedStrings(specs);
+// ATR Sports dropped "/en-ca" from its addresses in November 2026.
+for (const specs of Object.values(previous.racquetSpecs ?? {})) if (specs?.sourceUrl) specs.sourceUrl = specs.sourceUrl.replace("atrsports.com/en-ca/", "atrsports.com/");
 const checkedAt = new Date().toISOString();
 let enabledNames = null;
 let configuredApifyToken = "";
@@ -1782,7 +1782,7 @@ const retailerResults = settled.map((result, index) => ({
 }));
 const failedRetailers = new Set(retailerResults.filter((result) => !result.ok).map((result) => result.store));
 const freshRetailOffers = freshOffers(settled.flatMap((result) => result.status === "fulfilled" ? result.value : []), checkedAt);
-const staleRetailOffers = staleFallback(Object.values(previous.offers ?? {}), failedRetailers, previous.checkedAt, checkedAt);
+const staleRetailOffers = staleFallback([...Object.values(previous.offers ?? {}), ...(previous.otherGripOffers ?? [])], failedRetailers, previous.checkedAt, checkedAt);
 const collectedOffers = mergeFreshWithFallback(freshRetailOffers, staleRetailOffers);
 const activeStringFeeds = enabledNames ? stringFeeds.filter(([store]) => enabledNames.has(store)) : stringFeeds;
 const stringSettled = await settleInPool(activeStringFeeds, fetchStringStore, 5);
@@ -1858,6 +1858,9 @@ const specialOffers = collectedOffers
   .filter((offer) => specialEditionName(offer.title) && (offer.gripSizes ?? []).some((gripSize) => Object.hasOwn(gripMeasurements, gripSize)))
   .sort((a, b) => a.title.localeCompare(b.title) || a.price - b.price);
 const offers = collectedOffers.filter((offer) => (offer.gripSizes ?? []).includes(targetGripSize));
+// In stock, but not in the target grip: shown to visitors who pick another one.
+// Kept apart because best prices, history and alerts are for the target grip.
+const otherGripOffers = collectedOffers.filter((offer) => offer.gripSizes?.length && !offer.gripSizes.includes(targetGripSize));
 const usedRetailerFeeds = activeFeeds.filter(([, , , kind]) => !kind);
 const concurrentUsedTasks = [
   ...usedRetailerFeeds.map((feed) => ({ source: `${feed[0]} used inventory`, run: () => fetchUsedRetailer(feed) })),
@@ -2065,6 +2068,7 @@ await writeFile(statePath, JSON.stringify({
   checkedAt,
   gripSize: targetGripSize,
   offers: current,
+  otherGripOffers,
   // Listing photos for racquets without a manufacturer photo (shown with the shop's name).
   retailerPhotos: pickRetailerPhotos(offers),
   belowTarget: belowTarget.map((offer) => offer.id),

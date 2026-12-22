@@ -2,6 +2,7 @@
 // BaselineApp.tsx unchanged so the component file holds only the component.
 
 import type { Offer, StringOffer, AccessoryOffer, BallOffer, Dashboard, GripSize, BrandKey, BrandViewKey, HeadSizeFilter, WeightFilter, PatternFilter, CatalogueSort, CatalogueMetric, StringType, StringFormat, AccessoryCategory, BallType, ShoeCourt, ShoeGender, ShoeOffer, PublicPreferences, RacquetSpec, SpecValidation, UsedMarketplace, SpecialEditionGroup } from "./baseline-types";
+import { gripSizesIn } from "../lib/grip-size";
 
 export const publicPreferencesKey = "baseline-public-preferences-v1";
 
@@ -227,18 +228,7 @@ export function specialEditionName(title: string) {
 }
 
 export function specialGripLabels(gripSizes: string[] = []) {
-  const labels = new Set<string>();
-  for (const value of gripSizes) {
-    const normalized = value.toLowerCase().replaceAll("⅜", "3/8").replaceAll("½", "1/2");
-    for (const option of gripOptions) {
-      const number = option.key.slice(1);
-      const measurement = option.inches.replace(" in", "");
-      if (new RegExp(`(?:^|[^a-z0-9])(?:l|grip\\s*|size\\s*)${number}(?:$|[^0-9])`).test(normalized)
-        || (option.key === "L0"
-          ? /(?:^|[^0-9])4(?:[.]0)?\s*(?:in(?:ch(?:es)?)?|\")?(?:$|[^0-9/])/.test(normalized)
-          : normalized.includes(measurement))) labels.add(option.key);
-    }
-  }
+  const labels = new Set(gripSizes.flatMap((value) => gripSizesIn(value)));
   return gripOptions.map((option) => option.key).filter((grip) => labels.has(grip));
 }
 

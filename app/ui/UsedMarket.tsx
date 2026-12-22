@@ -68,7 +68,7 @@ export function UsedMarket({ board, data, loading, checking, marketplaces, specs
       <div className="hero-copy">
         <p className="eyebrow">CANADIAN PRE-OWNED RACQUET SEARCH</p>
         <h1>Find the<br /><em>second bounce.</em></h1>
-        <p className="lede">Baseline checks public used listings every 3 hours and only shows results with a real price, exact model and verified {gripLabel(data?.gripSize ?? "L3")} evidence.</p>
+        <p className="lede">Baseline checks public used listings every 3 hours and only shows results with a real price, exact model and verified {gripLabel(data?.pricedGripSize ?? "L3")} evidence.</p>
         <div className="hero-actions">
           {data?.publicPreview ? <span className="public-refresh-note">Listings refresh automatically<br /><strong>Every 3 hours</strong></span> : <button className="check-button used-browse-button" onClick={onCheckNow} disabled={checking}><span className={checking ? "spin" : ""} aria-hidden="true">↻</span>{checking ? "Checking listings…" : "Check used listings now"}</button>}
           <span className="last-check">Last checked<br /><strong>{relativeTime(data?.lastCheck?.checkedAt)}</strong></span>
@@ -81,7 +81,7 @@ export function UsedMarket({ board, data, loading, checking, marketplaces, specs
           <span>live used<br />listings</span>
         </div>
         <div className="summary-copy">
-          <span>{data?.gripSize ?? "L3"} verified</span>
+          <span>{data?.pricedGripSize ?? "L3"} verified</span>
           <strong>{board.sourceCount} sources contributing</strong>
         </div>
       </div>
@@ -93,7 +93,7 @@ export function UsedMarket({ board, data, loading, checking, marketplaces, specs
           <p className="eyebrow">YOUR USED-MARKET BOARD</p>
           <h2>Six frames. Live listings in one place.</h2>
         </div>
-        <div className="legend"><span className="used-dot" /> Public used listings <span className="stock-dot" /> {data?.gripSize ?? "L3"} verified</div>
+        <div className="legend"><span className="used-dot" /> Public used listings <span className="stock-dot" /> {data?.pricedGripSize ?? "L3"} verified</div>
       </div>
       <AffiliateNote show={hasAffiliateLinks(data)} />
 
@@ -145,7 +145,7 @@ export function UsedMarket({ board, data, loading, checking, marketplaces, specs
         <label>Find a frame
           <input type="search" value={board.search} onChange={(event) => board.setSearch(event.target.value)} placeholder="Blade, EZONE…" />
         </label>
-        <label>Grip size
+        <label>Grip for marketplace searches
           <select value={data?.gripSize ?? "L3"} onChange={(event) => onGripSizeChange(event.target.value as GripSize)}>
             {gripOptions.map((option) => <option value={option.key} key={`used-${option.key}`}>{option.key} — {option.inches}</option>)}
           </select>
@@ -182,7 +182,7 @@ export function UsedMarket({ board, data, loading, checking, marketplaces, specs
           <p className="eyebrow">THE REST OF THE USED RACK</p>
           <h2>Other used frames worth a look.</h2>
         </div>
-        <span className="sale-note">Verified demo/used listings · {data?.gripSize ?? "L3"}</span>
+        <span className="sale-note">Verified demo/used listings · {data?.pricedGripSize ?? "L3"}</span>
       </div>
       <div className="sale-grid">
         {board.otherOffers.map((offer) => (
@@ -256,7 +256,7 @@ function UsedModelCard({ modelKey, index, data, spec, targetEditor, onOpenRacque
         <b>{modelUsedOffers.length}</b>
       </div>
       <div className="used-listing-stack">
-        {!modelUsedOffers.length && <p className="empty used-empty">No exact {data?.gripSize ?? "L3"} match in the latest check. Try the live marketplace searches below.</p>}
+        {!modelUsedOffers.length && <p className="empty used-empty">No exact {data?.pricedGripSize ?? "L3"} match in the latest check. Try the live marketplace searches below.</p>}
         {modelUsedOffers.slice(0, 5).map((offer, offerIndex) => (
           <a href={outboundHref(offer.id)} target="_blank" rel={outboundRel} className="used-listing-row" key={offer.id}>
             <span className="used-listing-rank">{offerIndex + 1}</span>
