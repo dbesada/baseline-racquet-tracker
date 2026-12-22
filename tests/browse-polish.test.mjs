@@ -4,7 +4,7 @@ import test from "node:test";
 import { matchesNameSearch } from "../app/lib/name-search.js";
 import { changedTargets, isOwnTarget } from "../app/lib/own-targets.js";
 import { trendBarHeights, trendSummary } from "../app/lib/price-trend.js";
-import { sourceHealthLine, stalePriceCount } from "../app/lib/source-health-text.js";
+import { racquetOffersOnScreen, sourceHealthLine, stalePriceCount } from "../app/lib/source-health-text.js";
 import { sortStringGroups, stringShelfOrder } from "../app/lib/string-order.js";
 import { glossary } from "../app/ui/glossary.js";
 
@@ -30,9 +30,13 @@ test("the public page saves own targets only and words a published target as a s
     read("app/ui/baseline-catalogue.ts"), read("app/ui/RacquetBrowser.tsx"), read("app/ui/RetailHero.tsx"), read("app/ui/RacquetDialogs.tsx"),
   ]);
   assert.match(catalogue, /publishedTargets: dashboard\.targets,\s*publishedUsedTargets: dashboard\.usedTargets,/);
+  // A browser holding the old whole table is trimmed when it loads, without failing where storage is blocked.
+  assert.match(catalogue, /const targets = changedTargets\(preferences\.targets, dashboard\.targets\);\s*const usedTargets = changedTargets\(preferences\.usedTargets, dashboard\.usedTargets\);/);
+  assert.match(catalogue, /try \{ writePublicPreferences\(\{ \.\.\.preferences, targets, usedTargets \}\); \} catch \{/);
+  assert.match(catalogue, /targets: \{ \.\.\.dashboard\.targets, \.\.\.targets \},\s*usedTargets: \{ \.\.\.dashboard\.usedTargets, \.\.\.usedTargets \},/);
   assert.match(catalogue, /targets: changedTargets\(dashboard\.targets, dashboard\.publishedTargets\),\s*usedTargets: changedTargets\(dashboard\.usedTargets, dashboard\.publishedUsedTargets\),/);
   assert.match(browser, /!data\?\.publicPreview \? "Target price" : isOwnTarget\(data\.targets, data\.publishedTargets, modelKey\) \? "Your target" : "Suggested target"/);
-  assert.match(hero, /isOwnTarget\(data\.targets, data\.publishedTargets, selected\.offer\.modelKey\) \? "your target" : "suggested target"/);
+  assert.match(hero, /data\?\.publicPreview && isOwnTarget\(data\.targets, data\.publishedTargets, selected\.offer\.modelKey\) \? "your target" : "target"/);
   assert.match(dialogs, /isOwnTarget\(data\?\.targets, data\?\.publishedTargets, modelKey\) \? "Your target" : "Suggested target"/);
   assert.doesNotMatch(glossary["target-public"].title, /your/i);
   assert.match(glossary["target-public"].text, /suggested by Baseline/);
@@ -58,13 +62,28 @@ test("the name search needs every typed word, in any order, and ignores case and
   assert.equal(matchesNameSearch("volkl", "Völkl", "Cyclone 17"), true, "accents do not matter");
   assert.equal(matchesNameSearch("1.25", "Luxilon", "ALU Power 1.25"), true);
   assert.equal(matchesNameSearch("alu", undefined, "Luxilon ALU Power"), true);
+  assert.equal(matchesNameSearch("reso", "Asics", "Men's Gel-Resolution X"), true, "a word still being typed");
+  assert.equal(matchesNameSearch("olution", "Asics", "Men's Gel-Resolution X"), false, "never from the middle of a word");
+  for (const query of ["mens", "men", "mens gel resolution"]) {
+    assert.equal(matchesNameSearch(query, "Asics", "Men's Gel-Resolution X"), true, query);
+    assert.equal(matchesNameSearch(query, "Asics", "Women's Gel-Resolution X"), false, `${query} must not find a women's shoe`);
+  }
+  assert.equal(matchesNameSearch("womens", "Asics", "Women's Gel-Resolution X"), true);
+  assert.equal(matchesNameSearch("ff3", "Asics", "Court FF 3"), true, "a typed word may run across a space in the name");
+  assert.equal(matchesNameSearch("gel resolution", "Asics", "GelResolution 9"), true, "and typed words may be one word in the name");
+  for (const query of ["ヨネックス", "!!!", "½"]) assert.equal(matchesNameSearch(query, "Yonex", "Poly Tour Pro"), false, `${query}: nothing searchable is not a match for everything`);
+  // A string card covers several gauges and package listings: the page passes its format, gauges and every listing title.
+  const card = ["Babolat", "Babolat RPM Blast 16 Tennis String Set", "Polyester", "Set", "16", "17", "Babolat RPM Blast 16 Tennis String Set", "Babolat RPM Blast 17 Black 12m"];
+  assert.equal(matchesNameSearch("rpm blast 17", ...card), true);
+  assert.equal(matchesNameSearch("rpm blast black", ...card), true);
+  assert.equal(matchesNameSearch("rpm blast 18", ...card), false);
 });
 
 test("the strings and shoes pages have a name search, and shoes open at the lowest price", async () => {
   const [strings, shoes] = await Promise.all([read("app/ui/StringMarket.tsx"), read("app/ui/ShoeMarket.tsx")]);
   for (const source of [strings, shoes]) assert.match(source, /<label className="market-search"><span>Search<\/span><input type="search"/);
-  assert.match(strings, /matchesNameSearch\(search, group\.brand, group\.title, group\.type\)/);
-  assert.match(shoes, /matchesNameSearch\(search, group\.brand, group\.title, \.\.\.group\.offers\.map\(\(offer\) => offer\.title\)\)/);
+  assert.match(strings, /matchesNameSearch\(search, group\.brand, group\.title, group\.type, group\.format, \.\.\.group\.gauges\.filter\(\(gauge\) => gauge !== "Not listed"\), \.\.\.group\.offers\.map\(\(offer\) => offer\.title\)\)/);
+  assert.match(shoes, /matchesNameSearch\(search, group\.brand, group\.title, group\.gender === "Not listed" \? "" : group\.gender, group\.court === "Not listed" \? "" : group\.court, \.\.\.group\.offers\.map\(\(offer\) => offer\.title\)\)/);
   assert.match(shoes, /const defaultShoeSort: ShoeSort = "price-asc";/);
   assert.match(shoes, /useState<ShoeSort>\(defaultShoeSort\)/);
   assert.match(shoes, /setSort\(defaultShoeSort\);/, "Clear returns to the default order");
@@ -103,7 +122,7 @@ test("the price bars draw a higher price taller and describe themselves", () => 
   assert.equal(trendSummary([220, 210, 199], dollars, "L3"), "Lowest price down $21.00 to $199.00 (last 3 recorded days, L3 grip)");
   assert.equal(trendSummary([199, 220], dollars, "L2"), "Lowest price up $21.00 to $220.00 (last 2 recorded days, L2 grip)");
   assert.equal(trendSummary([200, 180, 200], dollars, "L3"), "Lowest price back at $200.00 (last 3 recorded days, L3 grip)");
-  assert.equal(trendSummary([200], dollars, "L3"), "Lowest price unchanged at $200.00 (last 1 recorded day, L3 grip)");
+  assert.equal(trendSummary([200], dollars, "L3"), "Lowest price $200.00 (1 recorded day, L3 grip)", "one day has nothing to compare with");
 });
 
 test("the status line warns only about earlier prices in the section on screen", () => {
@@ -119,6 +138,26 @@ test("the status line warns only about earlier prices in the section on screen",
     { sourceState: "fresh", inStock: true, currentPrice: 100 },
     { sourceState: "stale", currentPrice: 90 },
   ]), 2, "only prices a visitor can see are counted");
+});
+
+test("the status line counts the racquets on screen, not the whole catalogue", () => {
+  const brandOf = (modelKey) => (modelKey.startsWith("blade") ? "Wilson" : modelKey.startsWith("pure") ? "Babolat" : null);
+  const offer = (id, modelKey, title = id) => ({ id, modelKey, title, sourceState: "stale", inStock: true, currentPrice: 100 });
+  const data = {
+    modelOrder: ["blade-v9"],
+    offers: [offer("a", "blade-v9"), offer("b", "blade-v9"), offer("c", "pure-aero-98"), offer("d", "ezone-98"), offer("s1", "other-sale", "Wilson Burn 100"), offer("s2", "other-sale", "Babolat Boost")],
+    saleOffers: [offer("s1", "other-sale", "Wilson Burn 100"), offer("s2", "other-sale", "Babolat Boost")],
+  };
+  const ids = (view) => racquetOffersOnScreen(view, data, brandOf).map((entry) => entry.id).join(",");
+  assert.equal(ids("all"), "a,b,s1,s2", "the watchlist and the sale rack under it");
+  assert.equal(ids("catalogue"), "a,b,c,d", "every tracked racquet; the sale rack is not on that page");
+  assert.equal(ids("Wilson"), "a,b,s1");
+  assert.equal(ids("Babolat"), "c,s2");
+  assert.equal(ids("Yonex"), "");
+  assert.equal(racquetOffersOnScreen("all", {}, brandOf).length, 0, "nothing loaded yet");
+  assert.equal(stalePriceCount(racquetOffersOnScreen("Babolat", data, brandOf)), 2);
+  // A sale-rack listing that is also a watchlist racquet is counted once.
+  assert.equal(racquetOffersOnScreen("all", { modelOrder: ["blade-v9"], offers: [offer("a", "blade-v9")], saleOffers: [offer("a", "blade-v9")] }, brandOf).length, 1);
 });
 
 test("the phone bottom bar scrolls after the page has redrawn, keeps the brand, and marks where you are", async () => {
@@ -158,6 +197,6 @@ test("a shoe card shows the store's photo and falls back to the drawn tile", asy
   const [shoes, monitor] = await Promise.all([read("app/ui/ShoeMarket.tsx"), read("scripts/check-prices.mjs")]);
   assert.match(shoes, /if \(!imageUrl \|\| failed\) return <div className="accessory-mark shoe-mark" aria-hidden="true">/);
   assert.match(shoes, /<Image src=\{imageUrl\} alt="" width=\{84\} height=\{84\} unoptimized onError=\{\(\) => setFailed\(true\)\} \/>/);
-  assert.match(shoes, /const photo = offer\.imageUrl \?\? group\.offers\.find\(\(entry\) => entry\.imageUrl\)\?\.imageUrl;/);
+  assert.match(shoes, /const photo = offer\.imageUrl;/, "the photo is the listing the price links to, never another colourway's");
   assert.match(monitor, /const imageUrl = listingPhoto\(product, null, origin, false, shoePhotoWidth\);/);
 });

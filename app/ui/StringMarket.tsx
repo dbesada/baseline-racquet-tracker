@@ -63,7 +63,8 @@ export function useStringMarket(stringOffers: StringOffer[] | undefined) {
     && (brandFilter === "all" || group.brand === brandFilter)
     && (gaugeFilter === "all" || group.gauges.includes(gaugeFilter))
     && (formatFilter === "all" || group.format === formatFilter)
-    && matchesNameSearch(search, group.brand, group.title, group.type)), sort, stringTypeOrder),
+    // A card covers several gauges, colours and stores: every listing's own title is searched too.
+    && matchesNameSearch(search, group.brand, group.title, group.type, group.format, ...group.gauges.filter((gauge) => gauge !== "Not listed"), ...group.offers.map((offer) => offer.title))), sort, stringTypeOrder),
   [allGroups, brandFilter, formatFilter, gaugeFilter, search, sort, typeFilter]);
   const visibleGroups = typeFilter === "all"
     ? stringTypeOrder.flatMap((type) => filteredGroups.filter((group) => group.type === type).slice(0, visibleCount))
@@ -99,6 +100,7 @@ export function StringMarket({ market, loading }: { market: StringMarketState; l
   const { stats, filteredGroups, visibleGroups, resetPaging } = market;
   // A section lists a few products at a time: its heading says how many there are in all.
   const totalIn = (type: string) => filteredGroups.filter((group) => group.type === type).length;
+  const otherFilters = market.typeFilter !== "all" || market.brandFilter !== "all" || market.gaugeFilter !== "all" || market.formatFilter !== "all";
   return (
     <section className="string-market" aria-label="Tennis strings categorized by construction type and gauge">
       <div className="string-market-summary">
@@ -153,7 +155,7 @@ export function StringMarket({ market, loading }: { market: StringMarketState; l
           Show more strings <span>{visibleGroups.length} of {filteredGroups.length} shown</span>
         </button>
       )}
-      {!loading && !filteredGroups.length && <div className="special-market-empty"><strong>{market.search.trim() ? `No in-stock strings match “${market.search.trim()}”.` : "No in-stock strings match those filters."}</strong><span>{market.search.trim() ? "Check the spelling or try fewer words; " : "Try another type or gauge; "}Baseline refreshes string catalogues every three hours.</span></div>}
+      {!loading && !filteredGroups.length && <div className="special-market-empty"><strong>{!market.search.trim() ? "No in-stock strings match those filters." : otherFilters ? `No in-stock strings match “${market.search.trim()}” with those filters.` : `No in-stock strings match “${market.search.trim()}”.`}</strong><span>{!market.search.trim() ? "Try another type or gauge; " : otherFilters ? "Try clearing a filter, or check the spelling; " : "Check the spelling or try fewer words; "}Baseline refreshes string catalogues every three hours.</span></div>}
     </section>
   );
 }

@@ -28,12 +28,21 @@ export function applyPublicPreferences(dashboard: Dashboard): Dashboard {
   const fallbackModels = dashboard.modelOrder.filter((modelKey) => !savedModels.includes(modelKey));
   const modelOrder = [...savedModels, ...fallbackModels].slice(0, 6);
   const gripSize = preferences.gripSize && gripOptions.some((option) => option.key === preferences.gripSize) ? preferences.gripSize : dashboard.gripSize;
+  // A browser that saved its choices before Dec 22, 2026 holds the whole target
+  // table. What matches today's published targets is dropped from it, so those
+  // racquets follow the published targets again.
+  const targets = changedTargets(preferences.targets, dashboard.targets);
+  const usedTargets = changedTargets(preferences.usedTargets, dashboard.usedTargets);
+  if (Object.keys(targets).length !== Object.keys(preferences.targets ?? {}).length
+    || Object.keys(usedTargets).length !== Object.keys(preferences.usedTargets ?? {}).length) {
+    try { writePublicPreferences({ ...preferences, targets, usedTargets }); } catch { /* storage blocked: it is trimmed at the next save */ }
+  }
   return {
     ...dashboard,
     gripSize,
     modelOrder,
-    targets: { ...dashboard.targets, ...(preferences.targets ?? {}) },
-    usedTargets: { ...dashboard.usedTargets, ...(preferences.usedTargets ?? {}) },
+    targets: { ...dashboard.targets, ...targets },
+    usedTargets: { ...dashboard.usedTargets, ...usedTargets },
     publishedTargets: dashboard.targets,
     publishedUsedTargets: dashboard.usedTargets,
   };

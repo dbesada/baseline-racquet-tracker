@@ -27,7 +27,9 @@ export function trendSummary(prices, format, grip) {
   if (!prices.length) return `No price history yet (${grip} grip)`;
   const first = prices[0];
   const last = prices[prices.length - 1];
-  const days = `last ${prices.length} recorded ${prices.length === 1 ? "day" : "days"}, ${grip} grip`;
+  // One recorded day has nothing to compare with.
+  if (prices.length === 1) return `Lowest price ${format(last)} (1 recorded day, ${grip} grip)`;
+  const days = `last ${prices.length} recorded days, ${grip} grip`;
   if (first === last && Math.max(...prices) === Math.min(...prices)) return `Lowest price unchanged at ${format(last)} (${days})`;
   if (last < first) return `Lowest price down ${format(first - last)} to ${format(last)} (${days})`;
   if (last > first) return `Lowest price up ${format(last - first)} to ${format(last)} (${days})`;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { racquetHash, racquetKeyFromHash } from "../app/ui/racquet-link.js";
+import { racquetHash, racquetKeyFromHash, racquetStepFor } from "../app/ui/racquet-link.js";
 
 test("racquet links round-trip and reject anything that is not a model key", () => {
   assert.equal(racquetHash("blade-98-v9"), "#racquet-blade-98-v9");
@@ -11,6 +11,19 @@ test("racquet links round-trip and reject anything that is not a model key", () 
   }
 });
 
+test("one history step per visit carries the open racquet, however many are opened", () => {
+  const hash = racquetHash("blade-v9");
+  const closed = { racquetOpen: false, onRacquetStep: false };
+  assert.equal(racquetStepFor("", "blade-v9", closed), "push", "the first racquet opened from the page adds the step");
+  assert.equal(racquetStepFor("#top", "blade-v9", closed), "push");
+  assert.equal(racquetStepFor("#racquet-retired-model", "blade-v9", closed), "push", "an old link the page ignored is not a step of its own");
+  assert.equal(racquetStepFor(hash, "blade-v9", closed), "keep", "a shared link, or Forward, already names the racquet");
+  assert.equal(racquetStepFor(hash, "blade-v9", { racquetOpen: true, onRacquetStep: true }), "keep");
+  assert.equal(racquetStepFor(racquetHash("ezone-98"), "blade-v9", { racquetOpen: true, onRacquetStep: true }), "replace", "going from one racquet to another");
+  assert.equal(racquetStepFor(racquetHash("ezone-98"), "blade-v9", { racquetOpen: true, onRacquetStep: false }), "replace", "also when the first one came from a shared link");
+  assert.equal(racquetStepFor("", "blade-v9", { racquetOpen: false, onRacquetStep: true }), "replace", "after closing with the X, the next racquet reuses the step");
+});
+
 test("the page opens a racquet from its link, keeps the address in step, and offers Copy link", async () => {
   const [app, dialogs] = await Promise.all([
     readFile(new URL("../app/ui/BaselineApp.tsx", import.meta.url), "utf8"),
@@ -18,16 +31,17 @@ test("the page opens a racquet from its link, keeps the address in step, and off
   ]);
   assert.match(app, /window\.addEventListener\("hashchange", openFromLink\)/);
   assert.match(app, /if \(modelKey && modelNames\?\.\[modelKey\]\) \{ setRacquetTab\("specs"\); setRacquetAlertOpen\(false\); setRetailerModelKey\(modelKey\); \}/, "only known racquets open");
-  assert.match(app, /window\.history\.replaceState\(null, "", racquetHash\(retailerModelKey\)\)/);
-  assert.match(app, /else if \(linkedRacquet\.current && racquetKeyFromHash\(window\.location\.hash\)\)/, "closing clears only a racquet link the page set");
-  // Back closes a racquet opened from the page: the page adds one history step for it.
-  assert.match(app, /if \(linkedRacquet\.current \|\| historyStep\.current === "spare"\) window\.history\.replaceState\(null, "", racquetHash\(retailerModelKey\)\);\s*else window\.history\.pushState\(null, "", racquetHash\(retailerModelKey\)\);/, "another racquet, or one opened after closing with the X, adds no second step");
-  assert.match(app, /window\.history\.replaceState\(null, "", window\.location\.pathname \+ window\.location\.search\);\s*if \(historyStep\.current === "open"\) historyStep\.current = "spare";/, "closing with the X never moves through history");
+  assert.match(app, /if \(step === "replace"\) window\.history\.replaceState\(window\.history\.state, "", racquetHash\(retailerModelKey\)\);/);
+  assert.match(app, /else if \(linkedRacquet\.current && racquetKeyFromHash\(window\.location\.hash\)\) \{\s*window\.history\.replaceState\(window\.history\.state, "", page\);/, "closing clears only a racquet link the page set, and keeps the step's mark");
+  // Back closes a racquet opened from the page: the page adds one marked history step for it.
+  assert.match(app, /if \(window\.location\.hash\) window\.history\.replaceState\(window\.history\.state, "", page\);\s*window\.history\.pushState\(\{ \[racquetStepMark\]: true \}, "", racquetHash\(retailerModelKey\)\);/, "an address such as #top is dropped first, or Back would scroll there");
   assert.doesNotMatch(app, /history\.back\(\)/, "the page never goes back by itself: with the framework that would reload it");
-  assert.match(app, /historyStep\.current = "none";\s*if \(!linkedRacquet\.current\) return;\s*setImagePreviewKey\(null\);\s*setRetailerModelKey\(null\);/);
+  assert.match(app, /if \(modelKey && knownModels\.current\?\.\[modelKey\]\) return;\s*(?:\/\/[^\n]*\s*)?if \(!linkedRacquet\.current\) return;\s*setImagePreviewKey\(null\);\s*setRetailerModelKey\(null\);/, "Back onto anything but a known racquet closes the pop-up");
   assert.match(app, /window\.addEventListener\("popstate", onBackOrForward\)/);
-  // The framework fetches the page again on every Back (a reload on the static site): a move within the page skips that.
-  assert.match(app, /return kind === "traverse" && target\.pathname \+ target\.search === page \? Promise\.resolve\(\) : navigate\(href, redirectDepth, kind, \.\.\.rest\);/);
+  // The framework fetches the page again on every Back (a reload on the static site): a move within the page skips that,
+  // and only while Baseline is the page on screen.
+  assert.match(app, /return kind === "traverse" && target\.pathname \+ target\.search === pageOnScreen \? Promise\.resolve\(\) : navigate\(href, redirectDepth, kind, \.\.\.rest\);/);
+  assert.match(app, /return \(\) => \{ pageOnScreen = null; window\.removeEventListener\("popstate", onBackOrForward\); \};/);
   assert.match(app, /if \(typeof navigate !== "function"\) return;/, "nothing is replaced when the framework has no such entry point");
   assert.match(dialogs, /<CopyRacquetLink modelKey=\{modelKey\} \/>/);
 });

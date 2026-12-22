@@ -80,8 +80,9 @@ export function useShoeMarket(shoeOffers: ShoeOffer[] | undefined) {
     const matches = allGroups.filter((group) => (genderFilter === "all" || group.gender === genderFilter)
       && (courtFilter === "all" || group.court === courtFilter)
       && (brandFilter === "all" || group.brand === brandFilter)
-      // Listing titles carry the colourway, so "resolution white" finds it too.
-      && matchesNameSearch(search, group.brand, group.title, ...group.offers.map((offer) => offer.title)));
+      // Listing titles carry the colourway, so "resolution white" finds it too; the fit is
+      // searched as well, because many store titles leave "men's" or "women's" out.
+      && matchesNameSearch(search, group.brand, group.title, group.gender === "Not listed" ? "" : group.gender, group.court === "Not listed" ? "" : group.court, ...group.offers.map((offer) => offer.title)));
     const best = (group: ShoeGroup) => shoePriceFor(group.bestOffer, sizeFilter);
     return [...matches].sort((a, b) => {
       if (sort === "price-asc") return (best(a)?.price ?? Infinity) - (best(b)?.price ?? Infinity);
@@ -134,6 +135,7 @@ function ShoeTile({ imageUrl }: { imageUrl?: string }) {
 
 export function ShoeMarket({ market, loading }: { market: ShoeMarketState; loading: boolean }) {
   const { stats, filteredGroups, visibleGroups, resetPaging, sizeFilter } = market;
+  const otherFilters = market.genderFilter !== "all" || market.courtFilter !== "all" || market.brandFilter !== "all";
   return (
     <section className="accessory-market shoe-market" aria-label="Tennis shoes by fit, court type and size">
       <div className="accessory-market-summary">
@@ -168,8 +170,9 @@ export function ShoeMarket({ market, loading }: { market: ShoeMarketState; loadi
           const offer = group.bestOffer;
           const priced = shoePriceFor(offer, sizeFilter);
           const discounted = priced?.compareAtPrice != null && priced.compareAtPrice > (priced.price ?? 0);
-          // The best-priced listing's photo, or another store's photo of the same shoe.
-          const photo = offer.imageUrl ?? group.offers.find((entry) => entry.imageUrl)?.imageUrl;
+          // The photo of the listing the price links to. A card covers several colourways,
+          // so another listing's photo could show a different shoe colour.
+          const photo = offer.imageUrl;
           return (
             <article className={`accessory-card shoe-card ${offer.sourceState === "stale" ? "stale-offer-card" : ""}`} key={group.key}>
               <div className="accessory-card-top"><span className="accessory-brand">{group.brand}</span><span className="accessory-category-pill">{group.court === "Not listed" ? group.gender : `${group.gender} · ${group.court}`}</span></div>
@@ -191,7 +194,7 @@ export function ShoeMarket({ market, loading }: { market: ShoeMarketState; loadi
         })}
       </div>
       {visibleGroups.length < filteredGroups.length && <button className="catalogue-more" onClick={() => market.setVisibleCount((count) => count + shoePageSize)}>Show more tennis shoes <span>{visibleGroups.length} of {filteredGroups.length} shown</span></button>}
-      {!loading && !filteredGroups.length && <div className="special-market-empty"><strong>{market.search.trim() ? `No in-stock tennis shoes match “${market.search.trim()}”${sizeFilter === "all" ? "" : ` in size ${sizeFilter}`}.` : sizeFilter === "all" ? "No in-stock tennis shoes match those filters." : `No tennis shoes in size ${sizeFilter} match those filters right now.`}</strong><span>{market.search.trim() ? "Check the spelling or try fewer words; " : "Try another fit, court type or size; "}Baseline refreshes shoe catalogues every three hours.</span></div>}
+      {!loading && !filteredGroups.length && <div className="special-market-empty"><strong>{market.search.trim() ? `No in-stock tennis shoes match “${market.search.trim()}”${sizeFilter === "all" ? "" : ` in size ${sizeFilter}`}${otherFilters ? " with those filters" : ""}.` : sizeFilter === "all" ? "No in-stock tennis shoes match those filters." : `No tennis shoes in size ${sizeFilter} match those filters right now.`}</strong><span>{!market.search.trim() ? "Try another fit, court type or size; " : otherFilters || sizeFilter !== "all" ? "Try clearing a filter or the size, or check the spelling; " : "Check the spelling or try fewer words; "}Baseline refreshes shoe catalogues every three hours.</span></div>}
     </section>
   );
 }

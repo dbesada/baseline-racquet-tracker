@@ -575,6 +575,7 @@ a.string-card-price:hover b, a.accessory-card-price:hover b { text-decoration: u
 .shoe-photo { width: 84px; height: 84px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
 .shoe-photo img { width: 100%; height: 100%; object-fit: contain; }
 .accessory-card-identity.has-photo { grid-template-columns: 84px minmax(0,1fr); }
+.accessory-card-identity.has-photo .accessory-mark { justify-self: center; }
 .accessory-category-sections { display: flex; flex-direction: column; gap: 40px; }
 .accessory-category-section { display: flex; flex-direction: column; gap: 13px; }
 .accessory-category-heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
@@ -1120,7 +1121,7 @@ footer > span { text-align: right; letter-spacing: .12em; }
   main { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   .topbar { width: 100%; min-height: auto; padding: 10px 16px; }
   .brand { gap: 8px; font-size: .74rem; letter-spacing: .13em; }
-  .brand-mark { width: 27px; height: 27px; }
+  .brand-mark { flex: none; width: 27px; height: 27px; }
   .status-dot { display: none; }
   .top-actions { gap: 6px; }
   .top-grip-select > span { display: none; }
@@ -1133,7 +1134,6 @@ footer > span { text-align: right; letter-spacing: .12em; }
   .hero-copy { display: contents; }
   .hero > .court-card { order: 1; margin-top: 28px; }
   .hero-copy > .start-here { order: 2; margin-top: 22px; }
-  .hero-copy > .error, .hero-copy > .admin-notice { order: 3; }
   /* The intro already says prices refresh every 3 hours. */
   .public-refresh-note { display: none; }
   .hero::before { width: 390px; height: 390px; left: -275px; top: 18px; }
@@ -1306,6 +1306,9 @@ footer > span { text-align: right; letter-spacing: .12em; }
 /* Narrow phones: half a row leaves too little room for the longer filter values. */
 @media (max-width: 374px) {
   .catalogue-controls, .string-controls, .shoe-market .accessory-controls, .ball-market .accessory-controls { grid-template-columns: 1fr; }
+}
+/* Below 390px the wider grip menu would crowd the BASELINE name. */
+@media (max-width: 389px) {
   .top-grip-select select { width: 142px; }
 }
 

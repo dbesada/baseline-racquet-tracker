@@ -8,6 +8,7 @@ import {
   applyPublicPreferences,
   publicPreferencesFromDashboard,
   brandList,
+  modelBrand,
   maxCompareFrames,
   gripLabel,
   gripOptions,
@@ -18,12 +19,12 @@ import {
 import { AccessoryMarket, useAccessoryMarket } from "./AccessoryMarket";
 import { affiliateDisclosurePath, hasAffiliateLinks } from "./affiliate-disclosure";
 import { AffiliateNote } from "./AffiliateNote";
-import { racquetHash, racquetKeyFromHash } from "./racquet-link";
+import { racquetHash, racquetKeyFromHash, racquetStepFor } from "./racquet-link";
 import { AnalyticsPanel } from "./AnalyticsPanel";
 import { BallMarket, useBallMarket } from "./BallMarket";
 import { ShoeMarket, useShoeMarket } from "./ShoeMarket";
 import { dashboardForGrip } from "../lib/grip-view";
-import { stalePriceCount } from "../lib/source-health-text";
+import { racquetOffersOnScreen, stalePriceCount } from "../lib/source-health-text";
 import { catalogueMetrics as computeCatalogueMetrics, coachModels as computeCoachModels, marketplaceHealth as computeMarketplaceHealth, opportunityChoices as computeOpportunityChoices, resolveRacquetSpecs } from "./dashboard-insights";
 import { RacquetGuide, StringGuide } from "./EquipmentGuides";
 import { RacquetSearch } from "./RacquetSearch";
@@ -66,6 +67,8 @@ const visitKey = "baseline-visit-counted";
 // filters and place. A move within the page needs no fetch, so it is skipped. If the
 // framework's entry point is ever renamed this does nothing, and Back reloads as before.
 type FrameworkNavigate = (href: string, redirectDepth?: number, kind?: string, ...rest: unknown[]) => Promise<unknown>;
+// The address (without the part after "#") of the page while Baseline is on screen, else null.
+let pageOnScreen: string | null = null;
 let backStaysInPage = false;
 function keepBackWithinPage() {
   if (backStaysInPage) return;
@@ -73,12 +76,16 @@ function keepBackWithinPage() {
   const navigate = host.__VINEXT_RSC_NAVIGATE__;
   if (typeof navigate !== "function") return;
   backStaysInPage = true;
-  const page = window.location.pathname + window.location.search;
   host.__VINEXT_RSC_NAVIGATE__ = (href, redirectDepth, kind, ...rest) => {
     const target = new URL(href, window.location.href);
-    return kind === "traverse" && target.pathname + target.search === page ? Promise.resolve() : navigate(href, redirectDepth, kind, ...rest);
+    return kind === "traverse" && target.pathname + target.search === pageOnScreen ? Promise.resolve() : navigate(href, redirectDepth, kind, ...rest);
   };
 }
+
+// The history step this page adds for an open racquet is marked, so it is recognised
+// again after Back and Forward, or a reload, and reused instead of adding another.
+const racquetStepMark = "baselineRacquetStep";
+const onRacquetStep = () => Boolean((window.history.state as Record<string, unknown> | null)?.[racquetStepMark]);
 
 // The referring site's name ("google.com"), or "direct" for none or this site.
 function referringSite(referrer: string, ownHost: string) {
@@ -314,38 +321,42 @@ export function BaselineApp() {
 
   // Opening a racquet from the page adds one step to the browser's history, so
   // Back (or the phone's back swipe) closes the pop-up instead of leaving Baseline.
+  // Closing with the X only clears the address: the step stays and the next racquet
+  // reuses it, so the page never moves through history by itself.
   const linkedRacquet = useRef<string | null>(null);
-  // "open": the step this page added shows the open racquet. "spare": that racquet was
-  // closed with the X, so the step stays and the next racquet reuses it instead of adding another.
-  const historyStep = useRef<"none" | "open" | "spare">("none");
   useEffect(() => {
+    const page = window.location.pathname + window.location.search;
     if (retailerModelKey) {
-      if (window.location.hash !== racquetHash(retailerModelKey)) {
+      const step = racquetStepFor(window.location.hash, retailerModelKey, { racquetOpen: Boolean(linkedRacquet.current), onRacquetStep: onRacquetStep() });
+      if (step === "replace") window.history.replaceState(window.history.state, "", racquetHash(retailerModelKey));
+      if (step === "push") {
         keepBackWithinPage();
-        if (linkedRacquet.current || historyStep.current === "spare") window.history.replaceState(null, "", racquetHash(retailerModelKey));
-        else window.history.pushState(null, "", racquetHash(retailerModelKey));
-        if (!linkedRacquet.current) historyStep.current = "open";
+        // Back would scroll to an address such as "#top": drop it before adding the step.
+        if (window.location.hash) window.history.replaceState(window.history.state, "", page);
+        window.history.pushState({ [racquetStepMark]: true }, "", racquetHash(retailerModelKey));
       }
     } else if (linkedRacquet.current && racquetKeyFromHash(window.location.hash)) {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-      if (historyStep.current === "open") historyStep.current = "spare";
+      window.history.replaceState(window.history.state, "", page);
     }
     linkedRacquet.current = retailerModelKey;
   }, [retailerModelKey]);
 
+  const knownModels = useRef(modelNames);
+  useEffect(() => { knownModels.current = modelNames; }, [modelNames]);
   useEffect(() => {
+    pageOnScreen = window.location.pathname + window.location.search;
     keepBackWithinPage();
     const onBackOrForward = () => {
       // Forward onto a racquet's step: the hashchange listener above opens it.
-      if (racquetKeyFromHash(window.location.hash)) { historyStep.current = "open"; return; }
+      const modelKey = racquetKeyFromHash(window.location.hash);
+      if (modelKey && knownModels.current?.[modelKey]) return;
       // Back from an open racquet: the address no longer names one, so close it.
-      historyStep.current = "none";
       if (!linkedRacquet.current) return;
       setImagePreviewKey(null);
       setRetailerModelKey(null);
     };
     window.addEventListener("popstate", onBackOrForward);
-    return () => window.removeEventListener("popstate", onBackOrForward);
+    return () => { pageOnScreen = null; window.removeEventListener("popstate", onBackOrForward); };
   }, []);
 
   const installBaseline = async () => {
@@ -654,7 +665,7 @@ export function BaselineApp() {
     : activeBrand === "accessories" ? data?.accessoryOffers
     : activeBrand === "special" ? data?.specialOffers ?? data?.offers
     : learnActive ? []
-    : data?.offers;
+    : racquetOffersOnScreen(activeBrand, data ?? {}, modelBrand);
 
   return (
     <main>

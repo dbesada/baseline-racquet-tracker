@@ -76,7 +76,7 @@ export function RetailHero({ data, loading, checking, error, notice, opportuniti
             <div className="opportunity-badges">
               <PatternBadge pattern={specs[selected.offer.modelKey]?.pattern} compact />
               {selected.watchlist && <span className={selected.delta <= 0 ? "target-hit" : ""}>
-                {money.format(Math.abs(selected.delta))} {selected.delta <= 0 ? "below" : "above"} {!data?.publicPreview ? "target" : isOwnTarget(data.targets, data.publishedTargets, selected.offer.modelKey) ? "your target" : "suggested target"}
+                {money.format(Math.abs(selected.delta))} {selected.delta <= 0 ? "below" : "above"} {data?.publicPreview && isOwnTarget(data.targets, data.publishedTargets, selected.offer.modelKey) ? "your target" : "target"}
               </span>}
               <span>{selected.stores} {selected.stores === 1 ? "retailer" : "retailers"}</span>
               {selected.mode === "tour" && (selected.tourPresence ?? 0) > 0 && <span>{selected.tourPresence} reported tour players</span>}
