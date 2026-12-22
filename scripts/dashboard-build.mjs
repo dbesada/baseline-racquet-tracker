@@ -67,7 +67,7 @@ export function applyPersistentSettings(dashboard, settings) {
 // price monitor's state file.
 export function mergeMonitorState(dashboard, state, now = Date.now()) {
   const cached = Object.values(state.offers ?? {});
-  const offers = cached.map((offer) => ({
+  const dashboardOffer = (offer) => ({
     id: offer.id,
     modelKey: offer.modelKey,
     store: offer.store,
@@ -78,10 +78,14 @@ export function mergeMonitorState(dashboard, state, now = Date.now()) {
     compareAtPrice: Number.isFinite(offer.compareAtPrice) ? offer.compareAtPrice : null,
     inStock: true,
     gripSizes: offer.gripSizes ?? [state.gripSize ?? "L3"],
+    ...(offer.gripPrices ? { gripPrices: offer.gripPrices } : {}),
     specs: offer.specs ?? null,
     sourceState: offer.sourceState ?? "fresh",
     lastChecked: offer.lastChecked ?? state.checkedAt,
-  }));
+    // The page picks its own sale rack for another grip, so those need photos too.
+    ...(offer.modelKey === "other-sale" && offer.compareAtPrice > offer.price && /^https:\/\//.test(offer.imageUrl ?? "") ? { imageUrl: offer.imageUrl } : {}),
+  });
+  const offers = cached.map(dashboardOffer);
   const retailerResults = Array.isArray(state.retailerResults) ? state.retailerResults : [];
   const stores = new Set(offers.map((offer) => offer.store));
   const bestByModel = new Map();
@@ -91,10 +95,10 @@ export function mergeMonitorState(dashboard, state, now = Date.now()) {
     if (!current || offer.currentPrice < current.currentPrice) bestByModel.set(offer.modelKey, offer);
   }
   dashboard.offers = offers;
-  // Sale cards also show the listing photo (https only), when the shop has one.
-  const salePhotos = new Map(cached.filter((offer) => /^https:\/\//.test(offer.imageUrl ?? "")).map((offer) => [offer.id, offer.imageUrl]));
-  dashboard.saleOffers = pickSaleOffers(offers)
-    .map((offer) => salePhotos.has(offer.id) ? { ...offer, imageUrl: salePhotos.get(offer.id) } : offer);
+  // The grip these prices are for, and offers that only come in other grips.
+  dashboard.pricedGripSize = state.gripSize ?? "L3";
+  dashboard.otherGripOffers = (state.otherGripOffers ?? []).map((offer) => ({ ...dashboardOffer(offer), specs: null }));
+  dashboard.saleOffers = pickSaleOffers(offers);
   dashboard.specialOffers = (state.specialOffers ?? []).map((offer) => ({
     id: offer.id,
     modelKey: offer.modelKey,
@@ -106,6 +110,7 @@ export function mergeMonitorState(dashboard, state, now = Date.now()) {
     compareAtPrice: Number.isFinite(offer.compareAtPrice) ? offer.compareAtPrice : null,
     inStock: true,
     gripSizes: offer.gripSizes ?? [],
+    ...(offer.gripPrices ? { gripPrices: offer.gripPrices } : {}),
     specs: offer.specs ?? null,
     sourceState: offer.sourceState ?? "fresh",
     lastChecked: offer.lastChecked ?? state.checkedAt,

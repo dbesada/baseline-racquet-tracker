@@ -11,6 +11,8 @@ export type Offer = {
   compareAtPrice: number | null;
   inStock: boolean;
   gripSizes: string[];
+  /** Grips that cost something other than currentPrice at this store. */
+  gripPrices?: Record<string, { price: number; compareAtPrice: number | null }>;
   lastChecked: string;
   condition?: string;
   currency?: "CAD" | "USD";
@@ -98,6 +100,12 @@ export type Dashboard = {
   stores: string[];
   retailers: Array<{ key: string; name: string; enabled: boolean; kind: string; url: string }>;
   gripSize: GripSize;
+  /** The grip that offers, price history and alerts are priced in. */
+  pricedGripSize?: GripSize;
+  /** In stock, but not in pricedGripSize. */
+  otherGripOffers?: Offer[];
+  /** Racquets no store has in gripSize, with the grips they do come in. */
+  gripsElsewhere?: Record<string, string[]>;
   racquetSpecs?: Record<string, RacquetSpec>;
   specValidation?: Record<string, SpecValidation>;
   usedSourceResults?: Array<{ source: string; ok: boolean; offers: number; durationMs?: number; error?: string | null; configured?: boolean }>;

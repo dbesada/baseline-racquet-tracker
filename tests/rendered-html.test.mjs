@@ -116,7 +116,7 @@ test("ships the finished Baseline tracker and its price API", async () => {
   assert.match(monitor, /tenniszon[.]com\/collections\/racquet-sale\/products[.]json/);
   assert.match(monitor, /racketsandrunners[.]ca\/collections\/adult-tennis-rackets\/products[.]json/);
   assert.match(monitor, /const productName = `\$\{product[.]vendor/);
-  assert.match(monitor, /\(\?:l\|g\|grip/);
+  assert.match(monitor, /gripSizesIn\(value\)\.includes\(gripSize\)/);
   assert.match(monitor, /fetchShopifyCatalogs/);
   assert.match(monitor, /new Map\(catalogues[.]flat\(\)[.]map/);
   assert.match(monitor, /for \(let page = 1; page <= 4; page \+= 1\)/);
@@ -616,5 +616,5 @@ test("pre-order labels stop once a racquet is in stock", async () => {
   const route = await readFile(new URL("../app/api/tracker/route.ts", import.meta.url), "utf8");
   assert.doesNotMatch(route, /Pre-order · Aug 21/);
   const browser = await readFile(new URL("../app/ui/RacquetBrowser.tsx", import.meta.url), "utf8");
-  assert.match(browser, /const preorder = release\?\.releaseStatus === "preorder" && !inStock\.some/);
+  assert.match(browser, /const preorder = release\?\.releaseStatus === "preorder" && !data\?\.gripsElsewhere\?\.\[modelKey\]\?\.length && !inStock\.some/);
 });

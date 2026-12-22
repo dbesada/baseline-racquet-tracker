@@ -130,7 +130,7 @@ export function RacquetBrowser({ catalogue, cards, modelFetch, onBrandChange, on
     {!loading && featuredModelKeys.length === 0 && <p className="catalogue-empty">{activeBrand !== "all" ? "No market racquets match those specs. Try clearing a filter." : "No racquets are available in this section right now."}</p>}
 
     {activeBrand !== "catalogue" && !nonRacquetViews.includes(activeBrand) && <SaleRack
-      key={activeBrand}
+      key={`${activeBrand}-${data?.gripSize}`}
       offers={saleOffers}
       loading={loading}
       gripSize={data?.gripSize ?? "L3"}
@@ -199,7 +199,7 @@ function ModelCard({ modelKey, index, featured, cards }: { modelKey: string; ind
   const release = data?.modelOptions.find((option) => option.key === modelKey);
   const preorderOffers = offers.filter((offer) => offer.currentPrice !== null && preorderTitle.test(offer.title));
   // A "pre-order" or "coming soon" label stops applying once a store has the racquet in stock.
-  const preorder = release?.releaseStatus === "preorder" && !inStock.some((offer) => !preorderTitle.test(offer.title));
+  const preorder = release?.releaseStatus === "preorder" && !data?.gripsElsewhere?.[modelKey]?.length && !inStock.some((offer) => !preorderTitle.test(offer.title));
   const releaseLabel = release?.releaseStatus === "preorder" && !preorder ? null : release?.releaseLabel;
   const available = uniqueRetailerOffers([...inStock, ...preorderOffers]);
   const best = available[0];
@@ -226,7 +226,7 @@ function ModelCard({ modelKey, index, featured, cards }: { modelKey: string; ind
       </div>
       <div className="price-row">
         <div><span className="price-label">{best?.sourceState === "stale" ? "LAST VERIFIED PRICE" : preorder ? "BEST PRE-ORDER PRICE" : "BEST IN-STOCK PRICE"}</span><strong className="price">{best?.currentPrice != null ? money.format(best.currentPrice) : "—"}</strong></div>
-        <div className="sparkbars" aria-label="Recent lowest price trend">
+        <div className="sparkbars" aria-label={`Recent lowest price trend (${data?.pricedGripSize ?? "L3"} grip)`} title={`Lowest price, last days (${data?.pricedGripSize ?? "L3"} grip)`}>
           {history.length ? history.map((row, i) => <i key={`${row.checkedAt}-${i}`} style={{ height: `${28 + ((max - row.price) / Math.max(max - min, 1)) * 42}%` }} />) : <span>No history yet</span>}
         </div>
       </div>
@@ -243,10 +243,10 @@ function ModelCard({ modelKey, index, featured, cards }: { modelKey: string; ind
         {loading ? <div className="loading-line" /> : available.length ? available.slice(0, 3).map((offer, offerIndex) => {
           const dropped = offer.previousPrice !== null && offer.currentPrice !== null && offer.currentPrice < offer.previousPrice;
           return <a href={outboundHref(offer.id)} target="_blank" rel={outboundRel} className="offer" key={offer.id} onClick={cards.onDealOpen}>
-            <span className="rank">{offerIndex + 1}</span><span className="store"><strong>{offer.store}</strong><small>{offer.sourceState === "stale" ? `Last verified ${relativeTime(offer.lastChecked)}` : offer.gripSizes.length ? `${offer.gripSizes.length} grip sizes` : "Check grip sizes"}</small></span>
+            <span className="rank">{offerIndex + 1}</span><span className="store"><strong>{offer.store}</strong><small>{offer.sourceState === "stale" ? `Last verified ${relativeTime(offer.lastChecked)}` : offer.gripSizes.length ? `${offer.gripSizes.length} grip ${offer.gripSizes.length === 1 ? "size" : "sizes"}` : "Check grip sizes"}</small></span>
             <span className="offer-price"><strong>{money.format(offer.currentPrice ?? 0)}</strong>{dropped && <small>↓ {money.format((offer.previousPrice ?? 0) - (offer.currentPrice ?? 0))}</small>}</span><span className="arrow" aria-hidden="true">↗</span>
           </a>;
-        }) : <p className="empty">{preorder ? "No Canadian pre-order match found yet. Baseline will keep checking." : "No in-stock match found today."}</p>}
+        }) : <p className="empty">{preorder ? "No Canadian pre-order match found yet. Baseline will keep checking." : data?.gripsElsewhere?.[modelKey]?.length ? `Not in stock in ${data.gripSize} right now. Available in ${data.gripsElsewhere[modelKey].join(", ")}.` : "No in-stock match found today."}</p>}
       </div>
       {available.length > 0 && <button className="all-retailers-button" onClick={() => cards.onShowRetailers(modelKey)}>
         <span>Compare every store</span><strong>{available.length} {available.length === 1 ? "store" : "stores"}</strong><i aria-hidden="true">→</i>

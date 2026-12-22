@@ -186,7 +186,7 @@ async function handleRacquetPages(request, env, ctx) {
 async function handleHistory(request, env) {
   const modelKey = new URL(request.url).searchParams.get("model") ?? "";
   if (!/^[a-z0-9-]{1,80}$/.test(modelKey)) return json(400, { error: "Unknown racquet." });
-  const { results = [] } = await env.DB.prepare("SELECT day, low, store FROM price_history WHERE model_key = ?1 AND day >= ?2 ORDER BY day")
+  const { results = [] } = await env.DB.prepare("SELECT day, low, store FROM price_history WHERE model_key = ?1 AND day >= ?2 AND low > 0 ORDER BY day")
     .bind(modelKey, new Date(Date.now() - 366 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)).all();
   return new Response(JSON.stringify({ modelKey, points: results }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=600" } });
 }

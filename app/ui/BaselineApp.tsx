@@ -22,6 +22,7 @@ import { racquetHash, racquetKeyFromHash } from "./racquet-link";
 import { AnalyticsPanel } from "./AnalyticsPanel";
 import { BallMarket, useBallMarket } from "./BallMarket";
 import { ShoeMarket, useShoeMarket } from "./ShoeMarket";
+import { dashboardForGrip } from "../lib/grip-view";
 import { catalogueMetrics as computeCatalogueMetrics, coachModels as computeCoachModels, marketplaceHealth as computeMarketplaceHealth, opportunityChoices as computeOpportunityChoices, resolveRacquetSpecs } from "./dashboard-insights";
 import { RacquetGuide, StringGuide } from "./EquipmentGuides";
 import { RacquetSearch } from "./RacquetSearch";
@@ -75,7 +76,9 @@ const browseLegends: Partial<Record<BrandViewKey, React.ReactNode>> = {
 
 export function BaselineApp() {
   const [activeMarket, setActiveMarket] = useState<MarketTab>("retail");
-  const [data, setData] = useState<Dashboard | null>(null);
+  // What the server sent; everything on screen uses `data`, priced for the chosen grip.
+  const [dashboard, setData] = useState<Dashboard | null>(null);
+  const data = useMemo(() => dashboard && dashboardForGrip(dashboard) as Dashboard, [dashboard]);
   const [loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
   const [modelFetching, setModelFetching] = useState(false);

@@ -16,7 +16,7 @@ const dayNumber = (day) => Date.parse(`${day}T12:00:00Z`) / dayMs;
 // points: [{ day: "YYYY-MM-DD", low: number }] in any order.
 // Returns null until there are at least 3 days of history.
 export function historySummary(points, currentPrice, today = torontoDay()) {
-  const sorted = [...(points ?? [])].filter((point) => Number.isFinite(point?.low) && /^\d{4}-\d{2}-\d{2}$/.test(point?.day ?? "")).sort((a, b) => a.day.localeCompare(b.day));
+  const sorted = [...(points ?? [])].filter((point) => point?.low > 0 && /^\d{4}-\d{2}-\d{2}$/.test(point?.day ?? "")).sort((a, b) => a.day.localeCompare(b.day));
   if (sorted.length < 3) return null;
   const recent = sorted.filter((point) => dayNumber(today) - dayNumber(point.day) <= 30);
   if (!recent.length) return null;
@@ -48,7 +48,7 @@ export function historySummary(points, currentPrice, today = torontoDay()) {
 // SVG path ("M x y L x y …") for a price line inside width × height, oldest
 // to newest left to right. Days without a price are skipped.
 export function historyPath(points, width, height, padding = 4) {
-  const sorted = [...(points ?? [])].filter((point) => Number.isFinite(point?.low)).sort((a, b) => a.day.localeCompare(b.day));
+  const sorted = [...(points ?? [])].filter((point) => point?.low > 0).sort((a, b) => a.day.localeCompare(b.day));
   if (sorted.length < 2) return "";
   const first = dayNumber(sorted[0].day);
   const span = Math.max(dayNumber(sorted.at(-1).day) - first, 1);

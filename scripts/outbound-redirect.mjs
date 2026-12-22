@@ -67,7 +67,7 @@ export function createOutboundRedirect({ readState, clickLogPath, market = "CA",
     const remember = (offer, kind) => {
       if (typeof offer?.id === "string" && offerDestination(offer)) remembered.set(offer.id, { offer: { id: offer.id, store: offer.store, url: offer.url }, ...clickDetails(offer, kind), seenAt });
     };
-    for (const offer of Object.values(state?.offers ?? {})) remember(offer, offer?.modelKey === "other-sale" ? "sale" : "racquet");
+    for (const offer of [...Object.values(state?.offers ?? {}), ...(state?.otherGripOffers ?? [])]) remember(offer, offer?.modelKey === "other-sale" ? "sale" : "racquet");
     for (const list of offerLists) for (const offer of Array.isArray(state?.[list]) ? state[list] : []) remember(offer, listKinds[list]);
     for (const [id, entry] of remembered) if (seenAt - entry.seenAt > rememberDays * dayMs) remembered.delete(id);
   }

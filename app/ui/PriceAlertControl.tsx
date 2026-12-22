@@ -6,7 +6,8 @@ import { listAlerts, pushSupport, removeAlert, saveAlert, type AlertMode, type P
 
 // "Price alert" in a racquet's pop-up: a browser notification when the
 // racquet reaches the visitor's target price, or on any price drop.
-export function PriceAlertControl({ modelKey, target, onSaved }: { modelKey: string; target: number; onSaved?: (mode: AlertMode) => void }) {
+// `followsGrip`: the grip alerts are priced in, when it is not the visitor's.
+export function PriceAlertControl({ modelKey, target, followsGrip, onSaved }: { modelKey: string; target: number; followsGrip?: string; onSaved?: (mode: AlertMode) => void }) {
   const [support, setSupport] = useState<PushSupport | null>(null);
   const [saved, setSaved] = useState<SavedAlert | null>(null);
   const [mode, setMode] = useState<AlertMode>("target");
@@ -84,7 +85,7 @@ export function PriceAlertControl({ modelKey, target, onSaved }: { modelKey: str
         <button className="price-alert-save" onClick={save} disabled={busy}>{busy ? "Saving…" : saved ? "Update alert" : "Notify me"}</button>
         {saved && <button className="price-alert-off" onClick={turnOff} disabled={busy}>Turn off</button>}
       </div>
-      <p className="price-alert-note">Prices are checked every 3 hours. Notifications come from this browser; no email or account needed.</p>
+      <p className="price-alert-note">Prices are checked every 3 hours{followsGrip ? `, for the ${followsGrip} grip` : ""}. Notifications come from this browser; no email or account needed.</p>
     </> : <p className="price-alert-note">{support === "ios-install"
       ? "On iPhone and iPad, add Baseline to your Home Screen (Share → Add to Home Screen), open it from there, and you can turn on alerts."
       : support === "denied"
