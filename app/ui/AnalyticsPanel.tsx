@@ -158,7 +158,7 @@ export function AnalyticsPanel({ analytics, loading, days, onDaysChange, onClose
 
           {analytics.operations.quietStores && <QuietStores stores={analytics.operations.quietStores} />}
           {analytics.retailerWeeks && <RetailerWeeksTable report={analytics.retailerWeeks} />}
-          <p className="analytics-note">Analytics began {new Date(analytics.startedAt).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" })}. A visit is one browser tab session; counts are totals, not unique people. Buy clicks come from the /go/ click log, so they include every buy button on the site; from Dec 22, 2026 they count people on the public site only (not the admin site, crawlers or scripts).{analytics.automatedClicks ? ` ${analytics.automatedClicks.toLocaleString("en-CA")} earlier clicks are left out: a program made them, more than 30 in one minute.` : ""}</p>
+          <p className="analytics-note">Analytics began {new Date(analytics.startedAt).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" })}. A visit is one browser tab session; counts are totals, not unique people. Buy clicks come from the /go/ click log, so they include every buy button on the site; from Dec 22, 2026 they count people on the public site only (not the admin site, crawlers or scripts).{analytics.automatedClicks ? ` ${analytics.automatedClicks.toLocaleString("en-CA")} clicks in this period are left out: more than 60 came in one minute, so a program made them.` : ""}</p>
         </> : <p className="analytics-loading">No analytics snapshot is available yet.</p>}
       </section>
     </div>

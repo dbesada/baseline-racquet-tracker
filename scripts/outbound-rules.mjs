@@ -12,7 +12,8 @@ export const listKinds = { specialOffers: "special", usedOffers: "used", stringO
 export function looksAutomated(userAgent) {
   // Every browser's name starts with "Mozilla/" (old Opera: "Opera/"); scripts
   // use their own, such as "node", "okhttp/4.12" or "Go-http-client/2.0".
-  return !/^(?:mozilla|opera)\//i.test(userAgent ?? "") || /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|curl|wget|python|httpclient|node-fetch|axios|headless|lighthouse|monitor/i.test(userAgent);
+  // (Cubot is a phone maker, not a bot.)
+  return !/^(?:mozilla|opera)\//i.test(userAgent ?? "") || /(?<!cu)bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|curl|wget|python|httpclient|node-fetch|axios|headless|lighthouse|monitor/i.test(userAgent);
 }
 
 // Networks of hosting companies and crawler owners, by the name Cloudflare
@@ -28,8 +29,8 @@ export function isVisitor(request, adminHost) {
   const userAgent = request.headers.get("user-agent");
   if (new URL(request.url).hostname === adminHost || looksAutomated(userAgent)) return false;
   if (hostingNetworks.test(request.cf?.asOrganization ?? "")) return false;
-  // Chrome and Edge always send this header; a script using their name doesn't.
-  return !/chrome\/\d{3}/i.test(userAgent) || request.headers.has("sec-fetch-mode");
+  // Chrome and Edge send this header since version 76; a script using their name doesn't.
+  return !/chrome\/(?:7[6-9]|[89]\d|\d{3})/i.test(userAgent) || request.headers.has("sec-fetch-mode");
 }
 
 export function marketFrom(value) {
