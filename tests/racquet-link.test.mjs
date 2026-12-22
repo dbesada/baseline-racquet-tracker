@@ -17,7 +17,7 @@ test("the page opens a racquet from its link, keeps the address in step, and off
     readFile(new URL("../app/ui/RacquetDialogs.tsx", import.meta.url), "utf8"),
   ]);
   assert.match(app, /window\.addEventListener\("hashchange", openFromLink\)/);
-  assert.match(app, /if \(modelKey && modelNames\?\.\[modelKey\]\) \{ setRacquetTab\("specs"\); setRetailerModelKey\(modelKey\); \}/, "only known racquets open");
+  assert.match(app, /if \(modelKey && modelNames\?\.\[modelKey\]\) \{ setRacquetTab\("specs"\); setRacquetAlertOpen\(false\); setRetailerModelKey\(modelKey\); \}/, "only known racquets open");
   assert.match(app, /window\.history\.replaceState\(null, "", racquetHash\(retailerModelKey\)\)/);
   assert.match(app, /else if \(linkedRacquet\.current && racquetKeyFromHash\(window\.location\.hash\)\)/, "closing clears only a racquet link the page set");
   assert.match(dialogs, /<CopyRacquetLink modelKey=\{modelKey\} \/>/);

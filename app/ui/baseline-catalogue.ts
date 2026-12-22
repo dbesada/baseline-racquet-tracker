@@ -722,6 +722,9 @@ export function relativeTime(value?: string) {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+// A listing that takes orders before the racquet ships.
+export const preorderTitle = /pre[- ]?order|preorder|reserve now|coming soon/i;
+
 export function freshnessRank(offer: { sourceState?: "fresh" | "stale" }) {
   return offer.sourceState === "stale" ? 1 : 0;
 }

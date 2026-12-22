@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { sectionCount } from "../lib/section-count";
 import type { AccessoryCategoryFilter, AccessoryGroup, AccessoryOffer, AccessorySort } from "./baseline-types";
 import { accessoryCategoryMarks, accessoryCategoryOrder, accessoryFamilyKey, accessoryPageSize, freshnessRank, money, outboundHref, outboundRel, relativeTime } from "./baseline-catalogue";
 
@@ -89,6 +90,8 @@ export type AccessoryMarketState = ReturnType<typeof useAccessoryMarket>;
 
 export function AccessoryMarket({ market, loading }: { market: AccessoryMarketState; loading: boolean }) {
   const { stats, filteredGroups, visibleGroups, resetPaging } = market;
+  // A section lists a few products at a time: its heading says how many there are in all.
+  const totalIn = (category: string) => filteredGroups.filter((group) => group.category === category).length;
   return (
     <section className="accessory-market" aria-label="Tennis racquet accessories categorized by product type">
       <div className="accessory-market-summary">
@@ -124,7 +127,7 @@ export function AccessoryMarket({ market, loading }: { market: AccessoryMarketSt
           <section className="accessory-category-section" key={section.category}>
             <div className="accessory-category-heading">
               <div><span>ACCESSORY TYPE</span><h3>{section.category}</h3></div>
-              <b>{section.groups.length} {section.groups.length === 1 ? "product" : "products"}</b>
+              <b>{sectionCount(section.groups.length, totalIn(section.category))}</b>
             </div>
             <div className="accessory-grid">
               {section.groups.map((group) => <AccessoryCard group={group} key={group.key} />)}
@@ -155,10 +158,10 @@ function AccessoryCard({ group }: { group: AccessoryGroup }) {
         <div className="accessory-mark" aria-hidden="true"><span>{accessoryCategoryMarks[group.category]}</span><i /></div>
         <div><h4>{group.title}</h4><span className="accessory-detail">{group.detail}</span></div>
       </div>
-      <div className="accessory-card-price">
+      <a className="accessory-card-price" href={outboundHref(offer.id)} target="_blank" rel={outboundRel}>
         <span><small>{offer.sourceState === "stale" ? "LAST VERIFIED" : "BEST PRICE"}</small><strong>{money.format(offer.currentPrice ?? 0)}</strong></span>
-        <span><small>AT</small><b>{offer.store}</b></span>
-      </div>
+        <span><small>VIEW AT <i aria-hidden="true">↗</i></small><b>{offer.store}</b></span>
+      </a>
       {discounted && <div className="accessory-saving"><del>{money.format(offer.compareAtPrice ?? 0)}</del><strong>Save {Math.round((1 - (offer.currentPrice ?? 0) / (offer.compareAtPrice ?? 1)) * 100)}%</strong></div>}
       <details className="accessory-retailers">
         <summary>Compare {group.offers.length} {group.offers.length === 1 ? "offer" : "offers"}</summary>

@@ -151,7 +151,7 @@ export function ShoeMarket({ market, loading }: { market: ShoeMarketState; loadi
                 const where = `${stores} ${stores === 1 ? "store" : "stores"}`;
                 return sizeFilter === "all" ? `${group.offers.length} ${group.offers.length === 1 ? "listing" : "listings"} at ${where}` : `Size ${sizeFilter} in stock at ${where}`;
               })()}</span></div></div>
-              <div className="accessory-card-price"><span><small>{offer.sourceState === "stale" ? "LAST VERIFIED" : sizeFilter === "all" ? "FROM" : "BEST PRICE"}</small><strong>{money.format(priced?.price ?? 0)}</strong></span><span><small>AT</small><b>{offer.store}</b></span></div>
+              <a className="accessory-card-price" href={outboundHref(offer.id)} target="_blank" rel={outboundRel}><span><small>{offer.sourceState === "stale" ? "LAST VERIFIED" : sizeFilter === "all" ? "FROM" : "BEST PRICE"}</small><strong>{money.format(priced?.price ?? 0)}</strong></span><span><small>VIEW AT <i aria-hidden="true">↗</i></small><b>{offer.store}</b></span></a>
               {discounted && <div className="accessory-saving"><del>{money.format(priced?.compareAtPrice ?? 0)}</del><strong>Save {Math.round((1 - (priced?.price ?? 0) / (priced?.compareAtPrice ?? 1)) * 100)}%</strong></div>}
               <details className="accessory-retailers"><summary>Compare {group.offers.length} {group.offers.length === 1 ? "offer" : "offers"}</summary><div>
                 {group.offers.map((retailerOffer) => {

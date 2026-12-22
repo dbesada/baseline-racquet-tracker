@@ -129,7 +129,7 @@ function SpecialEditionCard({ group, spec, onOpenRacquet }: { group: SpecialEdit
         <RacquetImage modelKey={group.modelKey} spec={spec} className="special-frame-thumb" width={82} height={112} alt={`${group.title} racquet`} onPreview={onOpenRacquet} action="details" />
       </div>
       <div className="special-card-footer">
-        <span><small className="special-price-label">{offer.sourceState === "stale" ? "LAST VERIFIED" : "BEST PRICE"}</small><span className="special-price">{money.format(offer.currentPrice ?? 0)}{offer.compareAtPrice != null && offer.compareAtPrice > (offer.currentPrice ?? 0) && <del>{money.format(offer.compareAtPrice)}</del>}</span></span>
+        <a className="special-price-link" href={outboundHref(offer.id)} target="_blank" rel={outboundRel}><small className="special-price-label">{offer.sourceState === "stale" ? "LAST VERIFIED" : "BEST PRICE"} at {offer.store} <i aria-hidden="true">↗</i></small><span className="special-price">{money.format(offer.currentPrice ?? 0)}{offer.compareAtPrice != null && offer.compareAtPrice > (offer.currentPrice ?? 0) && <del>{money.format(offer.compareAtPrice)}</del>}</span></a>
         <span className="special-grips">{group.grips.map((grip) => <b key={`${group.key}-${grip}`}>{grip}<small>{gripOptions.find((option) => option.key === grip)?.inches.replace(" in", "") ?? "Check size"}</small></b>)}</span>
       </div>
       <details className="special-retailers">
